@@ -256,7 +256,7 @@ class _PayElectricityPageState extends State<PayElectricityPage> {
                           label: 'Meter number',
                           controller: _meterController,
                           keyboardType: TextInputType.number,
-                          hintText: '4521 8890 1234',
+                          hintText: 'Enter meter number',
                           onChanged: c.updateMeterNumber,
                         ),
                         const SizedBox(height: 14),

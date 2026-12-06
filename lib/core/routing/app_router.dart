@@ -39,6 +39,7 @@ import '../../features/pnd_compliance/presentation/pages/pnd_action_needed_page.
 import '../../features/pnd_compliance/presentation/pages/pnd_approved_page.dart';
 import '../../features/pnd_compliance/presentation/pages/pnd_home_restricted_page.dart';
 import '../../features/pnd_compliance/presentation/pages/pnd_verification_status_page.dart';
+import '../../features/support/presentation/pages/support_chat_page.dart';
 import '../di/service_locator.dart';
 import 'app_routes.dart';
 
@@ -227,6 +228,10 @@ GoRouter createAppRouter({
                 path: AppRoutes.profile,
                 builder: (context, state) => ProfileSettingsPage(
                   controller: serviceLocator.bankingController,
+                  onLogout: () async {
+                    await serviceLocator.onboardingController.logout();
+                    serviceLocator.individualKycController.reset();
+                  },
                 ),
               ),
             ],
@@ -296,6 +301,13 @@ GoRouter createAppRouter({
         path: AppRoutes.notifications,
         builder: (context, state) => NotificationsPage(
           controller: serviceLocator.bankingController,
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: AppRoutes.supportChat,
+        builder: (context, state) => SupportChatPage(
+          controller: serviceLocator.supportChatController,
         ),
       ),
 

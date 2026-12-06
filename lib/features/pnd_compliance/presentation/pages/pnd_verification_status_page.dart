@@ -11,10 +11,35 @@ import '../../domain/entities/pnd_compliance_snapshot.dart';
 import '../controllers/pnd_compliance_controller.dart';
 
 /// `PND-03 · Verification status` (`5:671`).
-class PndVerificationStatusPage extends StatelessWidget {
+class PndVerificationStatusPage extends StatefulWidget {
   const PndVerificationStatusPage({super.key, required this.controller});
 
   final PndComplianceController controller;
+
+  @override
+  State<PndVerificationStatusPage> createState() =>
+      _PndVerificationStatusPageState();
+}
+
+class _PndVerificationStatusPageState extends State<PndVerificationStatusPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncStatus();
+    });
+  }
+
+  Future<void> _syncStatus() async {
+    await widget.controller.refreshStatus();
+    if (!mounted) return;
+    final snap = widget.controller.snapshot;
+    if (!snap.pndActive || snap.reviewStatus == 'approved') {
+      context.go(AppRoutes.pndApproved);
+    } else if (snap.reviewStatus == 'action_needed') {
+      context.push(AppRoutes.pndActionNeeded);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,20 +49,33 @@ class PndVerificationStatusPage extends StatelessWidget {
         backgroundColor: AppColors.canvas,
         body: SafeArea(
           child: ListenableBuilder(
-            listenable: controller,
+            listenable: widget.controller,
             builder: (context, _) {
-              final data = controller.snapshot;
-              return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CpHeader(
-                      title: 'Verification',
-                      onBack: () => context.canPop()
-                          ? context.pop()
-                          : context.go(AppRoutes.pndHomeRestricted),
-                    ),
+              final data = widget.controller.snapshot;
+              return RefreshIndicator(
+                color: AppColors.primaryOrange,
+                onRefresh: _syncStatus,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CpHeader(
+                        title: 'Verification',
+                        onBack: () => context.canPop()
+                            ? context.pop()
+                            : context.go(AppRoutes.pndHomeRestricted),
+                        trailing: IconButton(
+                          tooltip: 'Refresh status',
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            size: 20,
+                            color: AppColors.textPrimary,
+                          ),
+                          onPressed: _syncStatus,
+                        ),
+                      ),
                     const SizedBox(height: 16),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -84,80 +122,92 @@ class PndVerificationStatusPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.push(AppRoutes.supportChat),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: AppColors.canvas,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              alignment: Alignment.center,
+                              child: const CpIcon(
+                                CpIconName.headset,
+                                size: 20,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Need help?',
+                                    style: AppTypography.labelMedium,
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Chat with our support team',
+                                    style: AppTypography.captionMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const CpIcon(
+                              CpIconName.chevron,
+                              size: 18,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
+                    ),
+                    if (widget.controller.allowPreviewControls) ...[
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: AppColors.canvas,
-                              borderRadius: BorderRadius.circular(12),
+                          ActionChip(
+                            key: const Key('preview_pnd_action_needed'),
+                            label: const Text('Preview: Action needed'),
+                            backgroundColor: AppColors.dangerBg,
+                            labelStyle: AppTypography.captionMedium.copyWith(
+                              color: AppColors.danger,
                             ),
-                            alignment: Alignment.center,
-                            child: const CpIcon(
-                              CpIconName.headset,
-                              size: 20,
-                              color: AppColors.textPrimary,
-                            ),
+                            side: BorderSide.none,
+                            onPressed: () =>
+                                context.push(AppRoutes.pndActionNeeded),
                           ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Need help?',
-                                  style: AppTypography.labelMedium,
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Chat with our support team',
-                                  style: AppTypography.captionMedium,
-                                ),
-                              ],
+                          ActionChip(
+                            key: const Key('preview_pnd_approved'),
+                            label: const Text('Preview: Approved'),
+                            backgroundColor: AppColors.successBg,
+                            labelStyle: AppTypography.captionMedium.copyWith(
+                              color: AppColors.success,
                             ),
+                            side: BorderSide.none,
+                            onPressed: () => context.push(AppRoutes.pndApproved),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ActionChip(
-                          key: const Key('preview_pnd_action_needed'),
-                          label: const Text('Preview: Action needed'),
-                          backgroundColor: AppColors.dangerBg,
-                          labelStyle: AppTypography.captionMedium.copyWith(
-                            color: AppColors.danger,
-                          ),
-                          side: BorderSide.none,
-                          onPressed: () =>
-                              context.push(AppRoutes.pndActionNeeded),
-                        ),
-                        ActionChip(
-                          key: const Key('preview_pnd_approved'),
-                          label: const Text('Preview: Approved'),
-                          backgroundColor: AppColors.successBg,
-                          labelStyle: AppTypography.captionMedium.copyWith(
-                            color: AppColors.success,
-                          ),
-                          side: BorderSide.none,
-                          onPressed: () => context.push(AppRoutes.pndApproved),
-                        ),
-                      ],
-                    ),
+                    ],
                   ],
+                ),
                 ),
               );
             },

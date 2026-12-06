@@ -1,4 +1,5 @@
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/cp_api_client.dart';
 import '../../../onboarding/domain/entities/account_type.dart';
 import '../../domain/entities/verification_status.dart';
 import '../models/account_profile_model.dart';
@@ -12,7 +13,62 @@ abstract interface class AccountRemoteDataSource {
   );
 }
 
-/// Frontend-only stub implementation of [AccountRemoteDataSource].
+/// Live HTTP implementation backed by `GET /v1/accounts/me`.
+final class HttpAccountRemoteDataSource implements AccountRemoteDataSource {
+  HttpAccountRemoteDataSource({required this.apiClient});
+
+  final CpApiClient apiClient;
+
+  @override
+  Future<AccountProfileModel> fetchAccountProfile() async {
+    final data = await apiClient.getJson(
+      ApiEndpoints.accountProfile,
+      authMode: ApiAuthMode.session,
+    );
+    final user = data['user'] as Map<String, dynamic>? ?? const {};
+    final account = data['account'] as Map<String, dynamic>? ?? const {};
+
+    final firstName = (user['firstName'] as String? ?? '').trim();
+    final lastName = (user['lastName'] as String? ?? '').trim();
+    final accountName = (account['accountName'] as String? ?? '').trim();
+    final fullName = '$firstName $lastName'.trim().isNotEmpty
+        ? '$firstName $lastName'.trim()
+        : (accountName.isNotEmpty ? accountName : 'Center Point Account');
+
+    final accountTypeStr = (user['accountType'] as String?) ?? 'individual';
+    final kycStatusStr = (user['kycStatus'] as String?) ?? 'pnd_review';
+    final pndActive = account['pndActive'] as bool? ?? true;
+
+    final status = switch (kycStatusStr) {
+      'verified' when !pndActive => VerificationStatus.approved,
+      'action_needed' => VerificationStatus.actionNeeded,
+      'rejected' => VerificationStatus.unverified,
+      _ => VerificationStatus.pendingReview,
+    };
+
+    return AccountProfileModel(
+      id: (user['id'] as String?) ?? '',
+      fullName: fullName,
+      accountNumber: (account['accountNumber'] as String?) ?? '',
+      balanceKobo: (account['balanceKobo'] as num?)?.toInt() ?? 0,
+      accountType: accountTypeStr == 'business'
+          ? AccountType.business
+          : AccountType.individual,
+      verificationStatus: status,
+      businessName: accountTypeStr == 'business' ? accountName : null,
+    );
+  }
+
+  @override
+  Future<AccountProfileModel> updateVerificationStatus(
+    VerificationStatus status,
+  ) async {
+    // Verification status can only be changed by Compliance Admins on the server.
+    return fetchAccountProfile();
+  }
+}
+
+/// Frontend-only stub implementation of [AccountRemoteDataSource] (used in widget tests).
 final class StubAccountRemoteDataSource implements AccountRemoteDataSource {
   AccountProfileModel _current = const AccountProfileModel(
     id: 'usr_adaeze_01',
@@ -25,7 +81,6 @@ final class StubAccountRemoteDataSource implements AccountRemoteDataSource {
 
   @override
   Future<AccountProfileModel> fetchAccountProfile() async {
-    // TODO(backend-api): GET ${ApiEndpoints.accountProfile}
     final _ = ApiEndpoints.accountProfile;
     return _current;
   }

@@ -23,4 +23,6 @@ abstract interface class OnboardingRepository {
     required String challengeId,
     required String otpCode,
   });
+
+  Future<Result<void>> logout();
 }

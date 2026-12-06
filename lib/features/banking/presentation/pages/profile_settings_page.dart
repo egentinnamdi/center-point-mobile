@@ -13,9 +13,11 @@ class ProfileSettingsPage extends StatelessWidget {
   const ProfileSettingsPage({
     super.key,
     required this.controller,
+    this.onLogout,
   });
 
   final BankingController controller;
+  final Future<void> Function()? onLogout;
 
   void _showToast(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -215,23 +217,26 @@ class ProfileSettingsPage extends StatelessWidget {
                         iconBg: AppColors.warmPeachTint,
                         iconColor: AppColors.primaryOrange,
                         title: 'Open a business account',
-                        subtitle: 'Add Okafor Ventures-style KYB',
+                        subtitle: 'Register a business account (KYB)',
                         onTap: () => context.push(AppRoutes.busDetails),
                       ),
                       const Divider(height: 1, color: AppColors.border),
                       _SettingsRow(
                         icon: CpIconName.headset,
                         title: 'Help & support',
-                        subtitle: 'Chat, call or email',
-                        onTap: () => _showToast(
-                          context,
-                          'Center Point Support · 0700-CENTERPOINT',
-                        ),
+                        subtitle: 'Live chat with our support team',
+                        onTap: () => context.push(AppRoutes.supportChat),
                       ),
                       const Divider(height: 1, color: AppColors.border),
                       InkWell(
                         key: const Key('profile_logout_btn'),
-                        onTap: () => context.go(AppRoutes.welcome),
+                        onTap: () async {
+                          if (onLogout != null) {
+                            await onLogout!();
+                          }
+                          if (!context.mounted) return;
+                          context.go(AppRoutes.welcome);
+                        },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           child: Row(

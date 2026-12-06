@@ -15,15 +15,24 @@ final class OnboardingRepositoryImpl implements OnboardingRepository {
 
   final OnboardingRemoteDataSource remoteDataSource;
 
+  Failure _mapException(AppException e) {
+    return switch (e) {
+      NetworkException() => NetworkFailure(e.message),
+      ValidationException() => ValidationFailure(e.message),
+      UnauthorizedException() =>
+        ServerFailure(e.message, statusCode: e.statusCode ?? 401),
+      ServerException() => ServerFailure(e.message, statusCode: e.statusCode),
+      CacheException() => CacheFailure(e.message),
+    };
+  }
+
   @override
   Future<Result<SessionStatus>> checkSession() async {
     try {
       final dto = await remoteDataSource.checkSession();
       return Success(dto.toEntity());
-    } on NetworkException catch (e) {
-      return Err(NetworkFailure(e.message));
-    } on ServerException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+    } on AppException catch (e) {
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(ServerFailure('Unable to check session status.'));
     }
@@ -44,10 +53,8 @@ final class OnboardingRepositoryImpl implements OnboardingRepository {
         isSignIn: isSignIn,
       );
       return Success(dto.toEntity());
-    } on NetworkException catch (e) {
-      return Err(NetworkFailure(e.message));
-    } on ServerException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+    } on AppException catch (e) {
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(
         ServerFailure('Could not send verification code. Try again.'),
@@ -62,10 +69,8 @@ final class OnboardingRepositoryImpl implements OnboardingRepository {
     try {
       final dto = await remoteDataSource.resendOtp(challengeId: challengeId);
       return Success(dto.toEntity());
-    } on NetworkException catch (e) {
-      return Err(NetworkFailure(e.message));
-    } on ServerException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+    } on AppException catch (e) {
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(ServerFailure('Could not resend verification code.'));
     }
@@ -82,14 +87,24 @@ final class OnboardingRepositoryImpl implements OnboardingRepository {
         otpCode: otpCode,
       );
       return Success(dto.toEntity());
-    } on NetworkException catch (e) {
-      return Err(NetworkFailure(e.message));
-    } on ServerException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+    } on AppException catch (e) {
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(
         ServerFailure('Verification failed. Please try again.'),
       );
+    }
+  }
+
+  @override
+  Future<Result<void>> logout() async {
+    try {
+      await remoteDataSource.logout();
+      return const Success(null);
+    } on AppException catch (e) {
+      return Err(_mapException(e));
+    } catch (_) {
+      return const Err(ServerFailure('Could not sign out right now.'));
     }
   }
 }

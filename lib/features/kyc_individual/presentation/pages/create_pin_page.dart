@@ -103,10 +103,20 @@ class CreatePinPage extends StatelessWidget {
                             ),
                     ),
                     if (controller.errorMessage != null) ...[
-                      const SizedBox(height: 12),
-                      Center(
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.dangerBg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         child: Text(
                           controller.errorMessage!,
+                          textAlign: TextAlign.center,
                           style: AppTypography.captionMedium.copyWith(
                             color: AppColors.danger,
                           ),

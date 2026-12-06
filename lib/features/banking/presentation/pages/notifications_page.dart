@@ -80,6 +80,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
                   // Notifications Card (`9:1270`)
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 4,
@@ -88,19 +89,55 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < items.length; i++) ...[
-                          if (i > 0)
-                            const Divider(height: 1, color: AppColors.border),
-                          _NotificationRow(
-                            item: items[i],
-                            onTap: () => widget.controller
-                                .markNotificationRead(items[i].id),
+                    child: items.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 40),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.canvas,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const CpIcon(
+                                    CpIconName.bell,
+                                    size: 24,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'No notifications yet',
+                                  style: AppTypography.labelMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Account alerts, transfer receipts, and verification updates will appear here.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.captionMedium,
+                                ),
+                              ],
+                            ),
+                          )
+                        : Column(
+                            children: [
+                              for (int i = 0; i < items.length; i++) ...[
+                                if (i > 0)
+                                  const Divider(
+                                    height: 1,
+                                    color: AppColors.border,
+                                  ),
+                                _NotificationRow(
+                                  item: items[i],
+                                  onTap: () => widget.controller
+                                      .markNotificationRead(items[i].id),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
                   ),
                 ],
               ),

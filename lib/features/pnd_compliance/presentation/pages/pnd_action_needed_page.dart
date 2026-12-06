@@ -18,18 +18,20 @@ class PndActionNeededPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final data = controller.snapshot;
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: AppColors.canvas,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final data = controller.snapshot;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 CpHeader(onBack: () => context.pop()),
                 const SizedBox(height: 18),
                 Expanded(
@@ -124,14 +126,12 @@ class PndActionNeededPage extends StatelessWidget {
                 CpButton(
                   label: 'Contact support',
                   variant: CpButtonVariant.ghost,
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Support chat placeholder.'),
-                    ),
-                  ),
+                  onPressed: () => context.push(AppRoutes.supportChat),
                 ),
               ],
             ),
+              );
+            },
           ),
         ),
       ),

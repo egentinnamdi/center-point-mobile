@@ -175,29 +175,55 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
 
                 if (grouped.isEmpty)
                   Container(
-                    padding: const EdgeInsets.all(24),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 36,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Column(
-                      children: [
-                        const CpIcon(
-                          CpIconName.search,
-                          size: 28,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No matching transactions',
-                          style: AppTypography.labelMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Try clearing your search or switching filter.',
-                          style: AppTypography.captionMedium,
-                        ),
-                      ],
+                    child: Builder(
+                      builder: (_) {
+                        final hasFilter = c.historySearchQuery.trim().isNotEmpty ||
+                            c.historyFilter != TransactionHistoryFilter.all;
+                        return Column(
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: const BoxDecoration(
+                                color: AppColors.canvas,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: CpIcon(
+                                hasFilter
+                                    ? CpIconName.search
+                                    : CpIconName.receipt,
+                                size: 24,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              hasFilter
+                                  ? 'No matching transactions'
+                                  : 'No transactions yet',
+                              style: AppTypography.labelMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              hasFilter
+                                  ? 'Try clearing your search or switching filter.'
+                                  : 'Your transfers, deposits, and bill payments will appear here.',
+                              textAlign: TextAlign.center,
+                              style: AppTypography.captionMedium,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   )
                 else

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
-/// Formats raw Nigerian mobile digits into `803 456 7890` grouping.
+/// Formats raw Nigerian mobile digits (`8034567890`, `08034567890`, `+2348034567890`)
+/// into `803 456 7890` grouping without truncating pasted `+234` prefixes.
 class NigerianPhoneInputFormatter extends TextInputFormatter {
   const NigerianPhoneInputFormatter();
 
@@ -10,7 +11,11 @@ class NigerianPhoneInputFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length == 11 && digits.startsWith('0')) {
+
+    if (digits.startsWith('234') && digits.length >= 13) {
+      digits = digits.substring(3);
+    }
+    if (digits.startsWith('0') && digits.length >= 11) {
       digits = digits.substring(1);
     }
     if (digits.length > 10) {

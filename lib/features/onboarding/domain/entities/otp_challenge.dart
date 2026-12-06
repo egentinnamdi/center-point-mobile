@@ -4,9 +4,11 @@ final class OtpChallenge {
     required this.challengeId,
     required this.maskedDestination,
     required this.resendCooldownSeconds,
+    this.devOtp,
   });
 
   final String challengeId;
   final String maskedDestination;
   final int resendCooldownSeconds;
+  final String? devOtp;
 }

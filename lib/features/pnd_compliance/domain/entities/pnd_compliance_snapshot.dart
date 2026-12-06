@@ -49,6 +49,9 @@ final class PndComplianceSnapshot {
     required this.actionBadgeLabel,
     required this.timelineSteps,
     required this.recentActivities,
+    this.pndActive = true,
+    this.reviewStatus = 'pending_review',
+    this.reviewNote,
   });
 
   final String accountHolderName;
@@ -62,4 +65,7 @@ final class PndComplianceSnapshot {
   final String actionBadgeLabel;
   final List<VerificationTimelineStep> timelineSteps;
   final List<PndActivityItem> recentActivities;
+  final bool pndActive;
+  final String reviewStatus;
+  final String? reviewNote;
 }

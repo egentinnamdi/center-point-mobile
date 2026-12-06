@@ -27,7 +27,33 @@ class BankingController extends ChangeNotifier {
     required this.verifyElectricityMeterUseCase,
     required this.payElectricityUseCase,
     required this.joinCardWaitlistUseCase,
-  });
+    bool prefillDemoInputs = true,
+  })  : _accountHolderName = prefillDemoInputs ? 'Adaeze Nwosu' : '',
+        _initials = prefillDemoInputs ? 'AN' : 'CP',
+        _handle = prefillDemoInputs ? '@adaeze' : '',
+        _accountNumber = prefillDemoInputs ? '9012 345 678' : '',
+        _tierLabel =
+            prefillDemoInputs ? 'Tier 2 · Verified' : 'Tier 1 · Verified',
+        _balanceKobo = prefillDemoInputs ? 18425000 : 0,
+        _savedBeneficiariesCount = prefillDemoInputs ? 12 : 0,
+        _recipientAccountNumber = prefillDemoInputs ? '0123456789' : '',
+        _resolvedRecipientName =
+            prefillDemoInputs ? 'CHINEDU EMEKA OKAFOR' : null,
+        _transferAmountDigits = prefillDemoInputs ? '15000' : '',
+        _transferNarration =
+            prefillDemoInputs ? 'For Saturday groceries' : '',
+        _airtimePhone = prefillDemoInputs ? '0803 456 7890' : '',
+        _dataPhone = prefillDemoInputs ? '0802 118 4490' : '',
+        _meterNumber = prefillDemoInputs ? '4521 8890 1234' : '',
+        _verifiedMeter = prefillDemoInputs
+            ? const ElectricityMeterInfo(
+                discoName: 'Ikeja Electric (IKEDC)',
+                isPrepaid: true,
+                meterNumber: '4521 8890 1234',
+                customerName: 'ADAEZE NWOSU',
+                customerAddress: '14 Admiralty Way, Lekki Phase 1',
+              )
+            : null;
 
   final GetBankingDashboardUseCase getBankingDashboardUseCase;
   final ResolveNipRecipientUseCase resolveNipRecipientUseCase;
@@ -43,16 +69,16 @@ class BankingController extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
-  String _accountHolderName = 'Adaeze Nwosu';
-  String _initials = 'AN';
-  String _handle = '@adaeze';
-  String _accountNumber = '9012 345 678';
+  String _accountHolderName;
+  String _initials;
+  String _handle;
+  String _accountNumber;
   String _bankName = '9 Payment Service Bank (9PSB)';
   String _bankShortName = '9PSB';
-  String _tierLabel = 'Tier 2 · Verified';
-  int _balanceKobo = 18425000;
+  String _tierLabel;
+  int _balanceKobo;
   bool _hideBalance = false;
-  int _savedBeneficiariesCount = 12;
+  int _savedBeneficiariesCount;
   bool _cardWaitlistJoined = false;
   bool _faceIdEnabled = true;
 
@@ -63,22 +89,22 @@ class BankingController extends ChangeNotifier {
   // Transfer draft (`APP-02..05`)
   bool _isCenterPointInternal = false;
   BankInfo _selectedBank = BankingCatalog.nigerianBanks.first;
-  String _recipientAccountNumber = '0123456789';
-  String? _resolvedRecipientName = 'CHINEDU EMEKA OKAFOR';
+  String _recipientAccountNumber;
+  String? _resolvedRecipientName;
   bool _isResolvingRecipient = false;
-  String _transferAmountDigits = '15000';
-  String _transferNarration = 'For Saturday groceries';
+  String _transferAmountDigits;
+  String _transferNarration;
   bool _saveAsBeneficiary = true;
   TransferReceipt? _lastTransferReceipt;
 
   // Airtime (`APP-06`)
   TelecomNetwork _airtimeNetwork = BankingCatalog.telecomNetworks.first;
-  String _airtimePhone = '0803 456 7890';
+  String _airtimePhone;
   int _airtimeAmount = 1000;
 
   // Data (`APP-07`)
   TelecomNetwork _dataNetwork = BankingCatalog.telecomNetworks[1]; // Airtel
-  String _dataPhone = '0802 118 4490';
+  String _dataPhone;
   String _dataCategory = 'Monthly';
   DataBundlePlan _selectedDataPlan = BankingCatalog.dataPlans.firstWhere(
     (p) => p.id == 'm_6gb',
@@ -87,14 +113,8 @@ class BankingController extends ChangeNotifier {
   // Electricity (`APP-08`)
   String _selectedDisco = BankingCatalog.electricityDiscos.first;
   bool _isPrepaidMeter = true;
-  String _meterNumber = '4521 8890 1234';
-  ElectricityMeterInfo? _verifiedMeter = const ElectricityMeterInfo(
-    discoName: 'Ikeja Electric (IKEDC)',
-    isPrepaid: true,
-    meterNumber: '4521 8890 1234',
-    customerName: 'ADAEZE NWOSU',
-    customerAddress: '14 Admiralty Way, Lekki Phase 1',
-  );
+  String _meterNumber;
+  ElectricityMeterInfo? _verifiedMeter;
   bool _isVerifyingMeter = false;
   int _electricityAmount = 10000;
 
@@ -397,7 +417,7 @@ class BankingController extends ChangeNotifier {
 
     final result = await executeTransferUseCase(
       ExecuteTransferParams(
-        recipientName: _resolvedRecipientName ?? 'CHINEDU EMEKA OKAFOR',
+        recipientName: _resolvedRecipientName ?? '',
         bankName: _isCenterPointInternal ? 'Center Point' : _selectedBank.name,
         accountNumber: _recipientAccountNumber,
         amountNaira: transferAmountNaira,

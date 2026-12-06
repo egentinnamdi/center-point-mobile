@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import '../../features/account/data/datasources/account_remote_data_source.dart';
 import '../../features/account/data/repositories/account_repository_impl.dart';
 import '../../features/account/domain/repositories/account_repository.dart';
@@ -28,6 +29,7 @@ import '../../features/onboarding/data/datasources/onboarding_remote_data_source
 import '../../features/onboarding/data/repositories/onboarding_repository_impl.dart';
 import '../../features/onboarding/domain/repositories/onboarding_repository.dart';
 import '../../features/onboarding/domain/usecases/check_session_use_case.dart';
+import '../../features/onboarding/domain/usecases/logout_use_case.dart';
 import '../../features/onboarding/domain/usecases/request_otp_use_case.dart';
 import '../../features/onboarding/domain/usecases/resend_otp_use_case.dart';
 import '../../features/onboarding/domain/usecases/verify_otp_use_case.dart';
@@ -37,11 +39,24 @@ import '../../features/pnd_compliance/data/repositories/pnd_compliance_repositor
 import '../../features/pnd_compliance/domain/repositories/pnd_compliance_repository.dart';
 import '../../features/pnd_compliance/domain/usecases/get_pnd_compliance_snapshot_use_case.dart';
 import '../../features/pnd_compliance/presentation/controllers/pnd_compliance_controller.dart';
+import '../../features/support/data/datasources/support_remote_data_source.dart';
+import '../../features/support/data/repositories/support_repository_impl.dart';
+import '../../features/support/domain/repositories/support_repository.dart';
+import '../../features/support/domain/usecases/support_use_cases.dart';
+import '../../features/support/presentation/controllers/support_chat_controller.dart';
+import '../network/auth_token_store.dart';
+import '../network/cp_api_client.dart';
 
 /// Composition Root wiring Data -> Domain -> Presentation across all mobile phases (Phases 1–4).
 final class ServiceLocator {
   ServiceLocator({
+    this.useLiveBackend = false,
+    String? apiBaseUrl,
+    http.Client? httpClient,
+    AuthTokenStore? tokenStore,
     Duration stubLatency = const Duration(milliseconds: 200),
+    bool? prefillDemoInputs,
+    bool? useDeviceCamera,
     OnboardingRemoteDataSource? onboardingRemoteDataSource,
     AccountRemoteDataSource? accountRemoteDataSource,
     IndividualKycRemoteDataSource? individualKycRemoteDataSource,
@@ -49,35 +64,91 @@ final class ServiceLocator {
     PndComplianceRemoteDataSource? pndComplianceRemoteDataSource,
     BankingRemoteDataSource? bankingRemoteDataSource,
     BusinessSuiteRemoteDataSource? businessSuiteRemoteDataSource,
+    SupportRemoteDataSource? supportRemoteDataSource,
   }) {
+    final resolvedPrefill = prefillDemoInputs ?? !useLiveBackend;
+    final resolvedCamera = useDeviceCamera ?? useLiveBackend;
+
+    authTokenStore = tokenStore ??
+        (useLiveBackend
+            ? SharedPrefsAuthTokenStore()
+            : InMemoryAuthTokenStore());
+
+    apiClient = CpApiClient(
+      baseUrl: apiBaseUrl,
+      httpClient: httpClient,
+      tokenStore: authTokenStore,
+    );
+
+    final resolvedOnboardingDs = onboardingRemoteDataSource ??
+        (useLiveBackend
+            ? HttpOnboardingRemoteDataSource(
+                apiClient: apiClient,
+                tokenStore: authTokenStore,
+              )
+            : StubOnboardingRemoteDataSource(simulatedLatency: stubLatency));
+
+    final resolvedIndividualKycDs = individualKycRemoteDataSource ??
+        (useLiveBackend
+            ? HttpIndividualKycRemoteDataSource(
+                apiClient: apiClient,
+                tokenStore: authTokenStore,
+              )
+            : StubIndividualKycRemoteDataSource(simulatedLatency: stubLatency));
+
+    final resolvedPndDs = pndComplianceRemoteDataSource ??
+        (useLiveBackend
+            ? HttpPndComplianceRemoteDataSource(apiClient: apiClient)
+            : StubPndComplianceRemoteDataSource(simulatedLatency: stubLatency));
+
     // Repositories
     onboardingRepository = OnboardingRepositoryImpl(
-      remoteDataSource: onboardingRemoteDataSource ??
-          StubOnboardingRemoteDataSource(simulatedLatency: stubLatency),
+      remoteDataSource: resolvedOnboardingDs,
     );
+    final resolvedAccountDs = accountRemoteDataSource ??
+        (useLiveBackend
+            ? HttpAccountRemoteDataSource(apiClient: apiClient)
+            : StubAccountRemoteDataSource());
     accountRepository = AccountRepositoryImpl(
-      remoteDataSource:
-          accountRemoteDataSource ?? StubAccountRemoteDataSource(),
+      remoteDataSource: resolvedAccountDs,
     );
     individualKycRepository = IndividualKycRepositoryImpl(
-      remoteDataSource: individualKycRemoteDataSource ??
-          StubIndividualKycRemoteDataSource(simulatedLatency: stubLatency),
+      remoteDataSource: resolvedIndividualKycDs,
     );
+    final resolvedBusinessKybDs = businessKybRemoteDataSource ??
+        (useLiveBackend
+            ? HttpBusinessKybRemoteDataSource(
+                apiClient: apiClient,
+                tokenStore: authTokenStore,
+              )
+            : StubBusinessKybRemoteDataSource(simulatedLatency: stubLatency));
     businessKybRepository = BusinessKybRepositoryImpl(
-      remoteDataSource: businessKybRemoteDataSource ??
-          StubBusinessKybRemoteDataSource(simulatedLatency: stubLatency),
+      remoteDataSource: resolvedBusinessKybDs,
     );
     pndComplianceRepository = PndComplianceRepositoryImpl(
-      remoteDataSource: pndComplianceRemoteDataSource ??
-          StubPndComplianceRemoteDataSource(simulatedLatency: stubLatency),
+      remoteDataSource: resolvedPndDs,
     );
+    final resolvedBankingDs = bankingRemoteDataSource ??
+        (useLiveBackend
+            ? HttpBankingRemoteDataSource(apiClient: apiClient)
+            : StubBankingRemoteDataSource(simulatedLatency: stubLatency));
+
     bankingRepository = BankingRepositoryImpl(
-      remoteDataSource: bankingRemoteDataSource ??
-          StubBankingRemoteDataSource(simulatedLatency: stubLatency),
+      remoteDataSource: resolvedBankingDs,
     );
+    final resolvedBusinessSuiteDs = businessSuiteRemoteDataSource ??
+        (useLiveBackend
+            ? HttpBusinessSuiteRemoteDataSource(apiClient: apiClient)
+            : StubBusinessSuiteRemoteDataSource(simulatedLatency: stubLatency));
     businessSuiteRepository = BusinessSuiteRepositoryImpl(
-      remoteDataSource: businessSuiteRemoteDataSource ??
-          StubBusinessSuiteRemoteDataSource(simulatedLatency: stubLatency),
+      remoteDataSource: resolvedBusinessSuiteDs,
+    );
+    final resolvedSupportDs = supportRemoteDataSource ??
+        (useLiveBackend
+            ? HttpSupportRemoteDataSource(apiClient: apiClient)
+            : StubSupportRemoteDataSource(simulatedLatency: stubLatency));
+    supportRepository = SupportRepositoryImpl(
+      remoteDataSource: resolvedSupportDs,
     );
 
     // Phase 1 UseCases & Controller
@@ -85,6 +156,7 @@ final class ServiceLocator {
     requestOtpUseCase = RequestOtpUseCase(onboardingRepository);
     resendOtpUseCase = ResendOtpUseCase(onboardingRepository);
     verifyOtpUseCase = VerifyOtpUseCase(onboardingRepository);
+    logoutUseCase = LogoutUseCase(onboardingRepository);
     getAccountProfileUseCase = GetAccountProfileUseCase(accountRepository);
 
     onboardingController = OnboardingController(
@@ -92,6 +164,8 @@ final class ServiceLocator {
       requestOtpUseCase: requestOtpUseCase,
       resendOtpUseCase: resendOtpUseCase,
       verifyOtpUseCase: verifyOtpUseCase,
+      logoutUseCase: logoutUseCase,
+      prefillDemoInputs: resolvedPrefill,
     );
 
     // Phase 2 UseCases & Controllers
@@ -104,6 +178,8 @@ final class ServiceLocator {
           CaptureSelfieMatchUseCase(individualKycRepository),
       createTransactionPinUseCase:
           CreateTransactionPinUseCase(individualKycRepository),
+      prefillDemoInputs: resolvedPrefill,
+      useDeviceCamera: resolvedCamera,
     );
 
     businessKybController = BusinessKybController(
@@ -115,11 +191,14 @@ final class ServiceLocator {
       uploadBusinessDocumentUseCase:
           UploadBusinessDocumentUseCase(businessKybRepository),
       submitBusinessKybUseCase: SubmitBusinessKybUseCase(businessKybRepository),
+      prefillDemoInputs: resolvedPrefill,
+      useDevicePicker: resolvedCamera,
     );
 
     pndComplianceController = PndComplianceController(
       getPndComplianceSnapshotUseCase:
           GetPndComplianceSnapshotUseCase(pndComplianceRepository),
+      useLiveBackend: useLiveBackend,
     );
 
     // Phase 3 UseCases & Controller
@@ -135,6 +214,7 @@ final class ServiceLocator {
           VerifyElectricityMeterUseCase(bankingRepository),
       payElectricityUseCase: PayElectricityUseCase(bankingRepository),
       joinCardWaitlistUseCase: JoinCardWaitlistUseCase(bankingRepository),
+      prefillDemoInputs: resolvedPrefill,
     );
 
     // Phase 4 UseCases & Controller
@@ -150,8 +230,23 @@ final class ServiceLocator {
       decideApprovalUseCase: DecideApprovalUseCase(businessSuiteRepository),
       generateBusinessStatementUseCase:
           GenerateBusinessStatementUseCase(businessSuiteRepository),
+      prefillDemoInputs: resolvedPrefill,
+    );
+
+    supportChatController = SupportChatController(
+      getSupportThreadUseCase: GetSupportThreadUseCase(supportRepository),
+      sendSupportMessageUseCase: SendSupportMessageUseCase(supportRepository),
+      startNewSupportConversationUseCase:
+          StartNewSupportConversationUseCase(supportRepository),
+      pollInterval:
+          useLiveBackend ? const Duration(seconds: 4) : Duration.zero,
     );
   }
+
+  final bool useLiveBackend;
+
+  late final AuthTokenStore authTokenStore;
+  late final CpApiClient apiClient;
 
   late final OnboardingRepository onboardingRepository;
   late final AccountRepository accountRepository;
@@ -160,11 +255,13 @@ final class ServiceLocator {
   late final PndComplianceRepository pndComplianceRepository;
   late final BankingRepository bankingRepository;
   late final BusinessSuiteRepository businessSuiteRepository;
+  late final SupportRepository supportRepository;
 
   late final CheckSessionUseCase checkSessionUseCase;
   late final RequestOtpUseCase requestOtpUseCase;
   late final ResendOtpUseCase resendOtpUseCase;
   late final VerifyOtpUseCase verifyOtpUseCase;
+  late final LogoutUseCase logoutUseCase;
   late final GetAccountProfileUseCase getAccountProfileUseCase;
 
   late final OnboardingController onboardingController;
@@ -173,6 +270,7 @@ final class ServiceLocator {
   late final PndComplianceController pndComplianceController;
   late final BankingController bankingController;
   late final BusinessSuiteController businessSuiteController;
+  late final SupportChatController supportChatController;
 
   void dispose() {
     onboardingController.dispose();
@@ -181,5 +279,7 @@ final class ServiceLocator {
     pndComplianceController.dispose();
     bankingController.dispose();
     businessSuiteController.dispose();
+    supportChatController.dispose();
+    apiClient.close();
   }
 }

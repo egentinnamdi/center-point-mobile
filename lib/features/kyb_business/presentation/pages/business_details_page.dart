@@ -136,7 +136,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
                             CpTextField(
                               key: const Key('bus_name_input'),
                               label: 'Registered business name',
-                              hintText: 'Okafor Ventures Ltd',
+                              hintText: 'Enter registered business name',
                               controller: _nameCtrl,
                               onChanged: ctrl.updateBusinessName,
                             ),
@@ -185,21 +185,21 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
                             CpTextField(
                               key: const Key('bus_rc_input'),
                               label: 'RC / BN number',
-                              hintText: 'RC 1845521',
+                              hintText: 'e.g. RC 1234567',
                               controller: _rcCtrl,
                               onChanged: ctrl.updateRcNumber,
                             ),
                             const SizedBox(height: 14),
                             CpTextField(
                               label: 'Industry',
-                              hintText: 'Retail & e-commerce',
+                              hintText: 'e.g. Retail, Logistics, Technology',
                               controller: _industryCtrl,
                               onChanged: ctrl.updateIndustry,
                             ),
                             const SizedBox(height: 14),
                             CpTextField(
                               label: 'Business email',
-                              hintText: 'accounts@okaforventures.ng',
+                              hintText: 'finance@yourcompany.com',
                               keyboardType: TextInputType.emailAddress,
                               controller: _emailCtrl,
                               onChanged: ctrl.updateBusinessEmail,

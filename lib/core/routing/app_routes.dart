@@ -42,6 +42,7 @@ abstract final class AppRoutes {
   static const String cards = '/app/cards';
   static const String profile = '/app/profile';
   static const String notifications = '/app/notifications';
+  static const String supportChat = '/app/support';
 
   // Group 6: Business Suite (`BIZ-01..05`)
   static const String bizHome = '/biz/home';

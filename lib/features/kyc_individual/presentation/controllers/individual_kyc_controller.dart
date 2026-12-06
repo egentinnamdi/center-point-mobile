@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import '../../../../core/usecase/use_case.dart';
 import '../../domain/entities/individual_kyc_submission.dart';
+import '../../domain/entities/selfie_capture_payload.dart';
 import '../../domain/usecases/complete_kyc_use_cases.dart';
 import '../../domain/usecases/submit_personal_details_use_case.dart';
 import '../../domain/usecases/verify_identity_number_use_case.dart';
@@ -13,23 +13,41 @@ final class IndividualKycController extends ChangeNotifier {
     required this.verifyIdentityNumberUseCase,
     required this.captureSelfieMatchUseCase,
     required this.createTransactionPinUseCase,
-  });
+    bool prefillDemoInputs = true,
+    this.useDeviceCamera = false,
+  })  : _firstName = prefillDemoInputs ? 'Adaeze' : '',
+        _lastName = prefillDemoInputs ? 'Nwosu' : '',
+        _dateOfBirth = prefillDemoInputs ? '14 / 03 / 1996' : '',
+        _gender = prefillDemoInputs ? 'female' : '',
+        _address = prefillDemoInputs ? '14 Admiralty Way, Lekki, Lagos' : '',
+        _email = prefillDemoInputs ? 'adaeze.nwosu@gmail.com' : '',
+        _idNumber = prefillDemoInputs ? '1234 5678 901' : '';
 
   final SubmitPersonalDetailsUseCase submitPersonalDetailsUseCase;
   final VerifyIdentityNumberUseCase verifyIdentityNumberUseCase;
   final CaptureSelfieMatchUseCase captureSelfieMatchUseCase;
   final CreateTransactionPinUseCase createTransactionPinUseCase;
 
-  String _firstName = 'Adaeze';
+  /// When `true` (live backend mode), `SelfieVerificationPage` invokes the device camera
+  /// before falling back cleanly on platforms without camera hardware.
+  final bool useDeviceCamera;
+
+  String _firstName;
   String get firstName => _firstName;
 
-  String _lastName = 'Nwosu';
+  String _lastName;
   String get lastName => _lastName;
 
-  String _dateOfBirth = '14 / 03 / 1996';
+  String _dateOfBirth;
   String get dateOfBirth => _dateOfBirth;
 
-  String _email = 'adaeze.nwosu@gmail.com';
+  String _gender;
+  String get gender => _gender;
+
+  String _address;
+  String get address => _address;
+
+  String _email;
   String get email => _email;
 
   String _referralCode = '';
@@ -38,11 +56,14 @@ final class IndividualKycController extends ChangeNotifier {
   IdentityIdType _idType = IdentityIdType.nin;
   IdentityIdType get idType => _idType;
 
-  String _idNumber = '1234 5678 901';
+  String _idNumber;
   String get idNumber => _idNumber;
 
   int _selfieMatchScore = 98;
   int get selfieMatchScore => _selfieMatchScore;
+
+  Uint8List? _capturedSelfieBytes;
+  Uint8List? get capturedSelfieBytes => _capturedSelfieBytes;
 
   String _pin = '';
   String get pin => _pin;
@@ -56,9 +77,20 @@ final class IndividualKycController extends ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
-  String get fullName => '$_firstName $_lastName'.trim();
+  String get provisionedFirstName {
+    final fromSub = _completedSubmission?.firstName.trim() ?? '';
+    if (fromSub.isNotEmpty) return fromSub;
+    return _firstName.trim();
+  }
+
+  String get fullName {
+    final fromSub = _completedSubmission?.fullName.trim() ?? '';
+    if (fromSub.isNotEmpty) return fromSub;
+    return '$_firstName $_lastName'.trim();
+  }
+
   String get provisionedAccountNumber =>
-      _completedSubmission?.accountNumber ?? '9012 345 678';
+      _completedSubmission?.accountNumber ?? '';
   String get provisionedBankName => _completedSubmission?.bankName ?? '9PSB';
 
   void updateFirstName(String value) {
@@ -75,6 +107,19 @@ final class IndividualKycController extends ChangeNotifier {
 
   void updateDateOfBirth(String value) {
     _dateOfBirth = value;
+    _clearError();
+    notifyListeners();
+  }
+
+  void selectGender(String value) {
+    if (_gender == value) return;
+    _gender = value;
+    _clearError();
+    notifyListeners();
+  }
+
+  void updateAddress(String value) {
+    _address = value;
     _clearError();
     notifyListeners();
   }
@@ -103,6 +148,11 @@ final class IndividualKycController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setErrorMessage(String message) {
+    _errorMessage = message;
+    notifyListeners();
+  }
+
   Future<bool> submitPersonalDetails() async {
     if (_isLoading) return false;
     _isLoading = true;
@@ -114,6 +164,8 @@ final class IndividualKycController extends ChangeNotifier {
         firstName: _firstName,
         lastName: _lastName,
         dateOfBirth: _dateOfBirth,
+        gender: _gender,
+        address: _address,
         email: _email,
         referralCode: _referralCode.isEmpty ? null : _referralCode,
       ),
@@ -157,13 +209,18 @@ final class IndividualKycController extends ChangeNotifier {
     );
   }
 
-  Future<bool> captureSelfie() async {
+  Future<bool> captureSelfie({SelfieCapturePayload? payload}) async {
     if (_isLoading) return false;
     _isLoading = true;
     _errorMessage = null;
+    if (payload != null) {
+      _capturedSelfieBytes = payload.imageBytes;
+    }
     notifyListeners();
 
-    final result = await captureSelfieMatchUseCase(const NoParams());
+    final result = await captureSelfieMatchUseCase(
+      CaptureSelfieParams(payload: payload),
+    );
     _isLoading = false;
     return result.fold(
       onSuccess: (score) {
@@ -220,6 +277,14 @@ final class IndividualKycController extends ChangeNotifier {
         return false;
       },
     );
+  }
+
+  void reset() {
+    _capturedSelfieBytes = null;
+    _pin = '';
+    _completedSubmission = null;
+    _errorMessage = null;
+    notifyListeners();
   }
 
   void _clearError() {

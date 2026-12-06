@@ -1,4 +1,5 @@
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/cp_api_client.dart';
 import '../../domain/entities/banking_models.dart';
 
 /// Remote data source boundary for Core Personal Banking endpoints (`APP-01..15`).
@@ -44,6 +45,401 @@ abstract interface class BankingRemoteDataSource {
   });
 
   Future<bool> postJoinCardWaitlist();
+}
+
+/// Live HTTP implementation of [BankingRemoteDataSource] backed by `center_point_backend`
+/// (`/v1/accounts/me`, `/v1/transfers/*`, `/v1/vas/*`, `/v1/cards/waitlist`).
+final class HttpBankingRemoteDataSource implements BankingRemoteDataSource {
+  HttpBankingRemoteDataSource({required this.apiClient});
+
+  final CpApiClient apiClient;
+
+  static const List<int> _avatarPalette = [
+    0xFFFFE3D4,
+    0xFFE3F6EB,
+    0xFFE7ECFC,
+    0xFFFFF4DE,
+  ];
+
+  @override
+  Future<BankingDashboardSnapshot> fetchDashboard() async {
+    final data = await apiClient.getJson(
+      ApiEndpoints.accountProfile,
+      authMode: ApiAuthMode.session,
+    );
+
+    final rawTxs = (data['transactions'] as List<dynamic>?) ?? const [];
+    final rawBens = (data['beneficiaries'] as List<dynamic>?) ?? const [];
+    final rawNotes = (data['notifications'] as List<dynamic>?) ?? const [];
+
+    return BankingDashboardSnapshot(
+      accountHolderName:
+          (data['accountHolderName'] as String?) ?? 'Center Point User',
+      initials: (data['initials'] as String?) ?? 'CP',
+      handle: (data['handle'] as String?) ?? '@user',
+      accountNumber: (data['accountNumber'] as String?) ?? 'Pending',
+      bankName: (data['bankName'] as String?) ?? '9 Payment Service Bank (9PSB)',
+      bankShortName: (data['bankShortName'] as String?) ?? '9PSB',
+      tierLabel: (data['tierLabel'] as String?) ?? 'Tier 1 · Verified',
+      balanceKobo: (data['balanceKobo'] as num?)?.toInt() ?? 0,
+      savedBeneficiariesCount:
+          (data['savedBeneficiariesCount'] as num?)?.toInt() ?? rawBens.length,
+      cardWaitlistJoined: (data['cardWaitlistJoined'] as bool?) ?? false,
+      transactions: rawTxs
+          .whereType<Map<String, dynamic>>()
+          .map(_mapTransaction)
+          .toList(growable: false),
+      beneficiaries: rawBens
+          .whereType<Map<String, dynamic>>()
+          .toList()
+          .asMap()
+          .entries
+          .map((e) => _mapBeneficiary(e.value, e.key))
+          .toList(growable: false),
+      notifications: rawNotes
+          .whereType<Map<String, dynamic>>()
+          .map(_mapNotification)
+          .toList(growable: false),
+    );
+  }
+
+  @override
+  Future<String> postNipNameEnquiry({
+    required String bankName,
+    required String accountNumber,
+    required bool isCenterPointInternal,
+  }) async {
+    final data = await apiClient.postJson(
+      ApiEndpoints.nipNameEnquiry,
+      authMode: ApiAuthMode.session,
+      body: {
+        if (isCenterPointInternal) 'bankCode': '120001',
+        'bankName': isCenterPointInternal
+            ? '9 Payment Service Bank (9PSB)'
+            : bankName,
+        'accountNumber': accountNumber,
+      },
+    );
+    return (data['accountName'] as String?) ?? 'VERIFIED RECIPIENT';
+  }
+
+  @override
+  Future<TransferReceipt> postTransfer({
+    required String recipientName,
+    required String bankName,
+    required String accountNumber,
+    required int amountNaira,
+    required String narration,
+    required String pin,
+  }) async {
+    final isInternal = bankName.toLowerCase().contains('9psb') ||
+        bankName.toLowerCase().contains('center point');
+    final data = await apiClient.postJson(
+      ApiEndpoints.executeTransfer,
+      authMode: ApiAuthMode.session,
+      body: {
+        if (isInternal) 'bankCode': '120001',
+        'bankName': bankName,
+        'accountNumber': accountNumber,
+        'amountNaira': amountNaira,
+        'narration': narration,
+        'pin': pin,
+      },
+    );
+
+    final receipt = (data['receipt'] as Map<String, dynamic>?) ?? data;
+    final fullName = (receipt['recipientName'] as String?) ?? recipientName;
+    final first = fullName.trim().split(RegExp(r'\s+')).first;
+    final cleanFirst = first.isEmpty
+        ? 'Recipient'
+        : '${first[0].toUpperCase()}${first.substring(1).toLowerCase()}';
+    final amountKobo = (receipt['amountKobo'] as num?)?.toInt();
+    final feeKobo = (receipt['feeKobo'] as num?)?.toInt();
+    final createdAt = (receipt['createdAt'] as String?) ?? '';
+
+    return TransferReceipt(
+      amountNaira: amountKobo != null ? (amountKobo ~/ 100) : amountNaira,
+      feeNaira: feeKobo != null ? (feeKobo ~/ 100) : (isInternal ? 0 : 10),
+      recipientFirstName: cleanFirst,
+      recipientFullName: _titleCase(fullName),
+      bankName: (receipt['bankName'] as String?) ?? bankName,
+      accountNumber: (receipt['accountNumber'] as String?) ?? accountNumber,
+      narration: (receipt['narration'] as String?) ??
+          (narration.trim().isEmpty ? 'Transfer' : narration.trim()),
+      reference: (receipt['reference'] as String?) ?? '',
+      sessionId: (receipt['sessionId'] as String?) ?? '',
+      dateLabel: _formatDateLabel(createdAt),
+    );
+  }
+
+  @override
+  Future<BankingTransaction> postAirtimePurchase({
+    required String networkName,
+    required String phoneNumber,
+    required int amountNaira,
+  }) async {
+    final data = await apiClient.postJson(
+      ApiEndpoints.buyAirtime,
+      authMode: ApiAuthMode.session,
+      body: {
+        'network': networkName.toUpperCase(),
+        'phoneNumber': phoneNumber,
+        'amountNaira': amountNaira,
+      },
+    );
+    final tx = (data['transaction'] as Map<String, dynamic>?) ?? data;
+    return _mapTransaction(tx);
+  }
+
+  @override
+  Future<BankingTransaction> postDataPurchase({
+    required String networkName,
+    required String phoneNumber,
+    required DataBundlePlan plan,
+  }) async {
+    final data = await apiClient.postJson(
+      ApiEndpoints.buyData,
+      authMode: ApiAuthMode.session,
+      body: {
+        'network': networkName.toUpperCase(),
+        'phoneNumber': phoneNumber,
+        'productId': plan.id,
+        'sizeLabel': plan.sizeLabel,
+      },
+    );
+    final tx = (data['transaction'] as Map<String, dynamic>?) ?? data;
+    return _mapTransaction(tx);
+  }
+
+  @override
+  Future<ElectricityMeterInfo> postVerifyMeter({
+    required String discoName,
+    required bool isPrepaid,
+    required String meterNumber,
+  }) async {
+    final data = await apiClient.postJson(
+      ApiEndpoints.verifyElectricityMeter,
+      authMode: ApiAuthMode.session,
+      body: {
+        'discoName': discoName,
+        'isPrepaid': isPrepaid,
+        'meterNumber': meterNumber,
+      },
+    );
+    return ElectricityMeterInfo(
+      discoName: (data['discoName'] as String?) ?? discoName,
+      isPrepaid: (data['isPrepaid'] as bool?) ?? isPrepaid,
+      meterNumber: (data['meterNumber'] as String?) ?? meterNumber,
+      customerName: (data['customerName'] as String?) ?? 'VERIFIED CUSTOMER',
+      customerAddress:
+          (data['customerAddress'] as String?) ?? 'Verified via 9PSB VAS',
+      otherField: data['otherField'] as String?,
+    );
+  }
+
+  @override
+  Future<BankingTransaction> postPayElectricity({
+    required ElectricityMeterInfo meterInfo,
+    required int amountNaira,
+  }) async {
+    final data = await apiClient.postJson(
+      ApiEndpoints.payElectricity,
+      authMode: ApiAuthMode.session,
+      body: {
+        'discoName': meterInfo.discoName,
+        'isPrepaid': meterInfo.isPrepaid,
+        'meterNumber': meterInfo.meterNumber,
+        'customerName': meterInfo.customerName,
+        if (meterInfo.otherField != null && meterInfo.otherField!.isNotEmpty)
+          'otherField': meterInfo.otherField,
+        'amountNaira': amountNaira,
+      },
+    );
+    final tx = (data['transaction'] as Map<String, dynamic>?) ?? data;
+    return _mapTransaction(tx);
+  }
+
+  @override
+  Future<bool> postJoinCardWaitlist() async {
+    final data = await apiClient.postJson(
+      ApiEndpoints.cardsWaitlist,
+      authMode: ApiAuthMode.session,
+      body: const {},
+    );
+    return (data['joined'] as bool?) ?? true;
+  }
+
+  BankingTransaction _mapTransaction(Map<String, dynamic> j) {
+    final rawType = (j['type'] as String?) ?? 'transfer_out';
+    final type = switch (rawType) {
+      'transfer_in' || 'reversal' => BankingTransactionType.transferIn,
+      'airtime' => BankingTransactionType.airtime,
+      'data' => BankingTransactionType.data,
+      'electricity' => BankingTransactionType.electricity,
+      _ => BankingTransactionType.transferOut,
+    };
+
+    final rawStatus = (j['status'] as String?) ?? 'successful';
+    final status = switch (rawStatus) {
+      'pending' => BankingTransactionStatus.pending,
+      'failed' || 'reversed' => BankingTransactionStatus.failedReversed,
+      _ => BankingTransactionStatus.successful,
+    };
+
+    final isCredit =
+        (j['direction'] as String?) == 'credit' ||
+        type == BankingTransactionType.transferIn;
+    final totalKobo = (j['totalKobo'] as num?)?.toInt() ??
+        (j['amountKobo'] as num?)?.toInt() ??
+        0;
+    final feeKobo = (j['feeKobo'] as num?)?.toInt() ?? 0;
+    final sign = isCredit ? '+' : '-';
+    final amountFormatted = status == BankingTransactionStatus.failedReversed
+        ? '₦0.00'
+        : '$sign${NairaFormatter.formatWholeNaira(totalKobo ~/ 100)}';
+    final detailAmountFormatted =
+        status == BankingTransactionStatus.failedReversed
+            ? '₦0.00'
+            : '$sign${NairaFormatter.formatKobo(totalKobo)}';
+
+    final counterpartyName =
+        (j['counterpartyName'] as String?) ?? 'Transaction';
+    final counterpartyBank = (j['counterpartyBank'] as String?) ?? '9PSB';
+    final counterpartyAccount = (j['counterpartyAccount'] as String?) ?? '';
+    final tokenCode = j['tokenCode'] as String?;
+    final narration = tokenCode != null && tokenCode.isNotEmpty
+        ? 'Token: $tokenCode'
+        : ((j['narration'] as String?) ?? '');
+    final createdAt = (j['createdAt'] as String?) ?? '';
+    final dateGroup = _dateGroupFor(createdAt);
+    final timeShort = _formatTimeShort(createdAt);
+
+    final subtitle = switch (type) {
+      BankingTransactionType.electricity when tokenCode != null =>
+        'Token ${tokenCode.length > 10 ? '${tokenCode.substring(0, 4)}-…-${tokenCode.substring(tokenCode.length - 4)}' : tokenCode} · $timeShort',
+      BankingTransactionType.transferIn => '$counterpartyBank · $timeShort',
+      _ => '$counterpartyBank · $timeShort',
+    };
+
+    return BankingTransaction(
+      id: (j['id'] as String?) ?? (j['reference'] as String?) ?? '',
+      initials: _initialsOf(counterpartyName),
+      title: _titleCase(counterpartyName),
+      subtitle: subtitle,
+      homeSubtitle: '$counterpartyBank · $dateGroup',
+      dateGroup: dateGroup,
+      amountFormatted: amountFormatted,
+      detailAmountFormatted: detailAmountFormatted,
+      type: type,
+      status: status,
+      recipientName: _titleCase(counterpartyName),
+      bankName: counterpartyBank,
+      accountNumber: counterpartyAccount,
+      narration: narration,
+      feeFormatted: NairaFormatter.formatKobo(feeKobo),
+      sessionId: (j['sessionId'] as String?) ?? (j['reference'] as String?) ?? '',
+      reference: (j['reference'] as String?) ?? '',
+      dateLabel: _formatDateLabel(createdAt),
+    );
+  }
+
+  BeneficiaryContact _mapBeneficiary(Map<String, dynamic> j, int index) {
+    final fullName = (j['accountName'] as String?) ?? 'Recipient';
+    final bankName = (j['bankName'] as String?) ?? 'Bank';
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final firstName = parts.isEmpty ? 'Recipient' : _titleCase(parts.first);
+    return BeneficiaryContact(
+      id: (j['id'] as String?) ?? 'ben_$index',
+      initials: _initialsOf(fullName),
+      firstName: firstName,
+      fullName: fullName.toUpperCase(),
+      bankName: bankName,
+      bankShortCode: _initialsOf(bankName),
+      accountNumber: (j['accountNumber'] as String?) ?? '',
+      avatarBgHex: _avatarPalette[index % _avatarPalette.length],
+    );
+  }
+
+  AppNotificationItem _mapNotification(Map<String, dynamic> j) {
+    final cat = switch ((j['category'] as String?) ?? 'credit') {
+      'security' => NotificationCategory.security,
+      'cashback' => NotificationCategory.cashback,
+      'verification' => NotificationCategory.verification,
+      _ => NotificationCategory.credit,
+    };
+    return AppNotificationItem(
+      id: (j['id'] as String?) ?? '',
+      title: (j['title'] as String?) ?? '',
+      body: (j['body'] as String?) ?? '',
+      timeAgo: _timeAgo((j['createdAt'] as String?) ?? ''),
+      category: cat,
+      isUnread: (j['isUnread'] as bool?) ?? false,
+    );
+  }
+
+  String _initialsOf(String text) {
+    final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return 'CP';
+    if (words.length == 1) {
+      return words.first.substring(0, words.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${words[0][0]}${words[1][0]}'.toUpperCase();
+  }
+
+  String _titleCase(String raw) {
+    return raw
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
+  String _dateGroupFor(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return 'RECENT';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final d = DateTime(dt.year, dt.month, dt.day);
+    final diff = today.difference(d).inDays;
+    if (diff == 0) return 'TODAY';
+    if (diff == 1) return 'YESTERDAY';
+    return '${dt.day} ${_monthName(dt.month).toUpperCase()}';
+  }
+
+  String _formatTimeShort(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return 'Just now';
+    final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final mm = dt.minute.toString().padLeft(2, '0');
+    final suffix = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$h12:$mm $suffix';
+  }
+
+  String _formatDateLabel(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return 'Just now';
+    return '${dt.day} ${_monthName(dt.month)} ${dt.year}, ${_formatTimeShort(iso)}';
+  }
+
+  String _timeAgo(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return 'Just now';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+    if (diff.inHours < 24) return '${diff.inHours} hr ago';
+    if (diff.inDays == 1) return 'Yesterday';
+    return '${diff.inDays} days ago';
+  }
+
+  String _monthName(int month) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return months[(month - 1).clamp(0, 11)];
+  }
 }
 
 /// Frontend-only stub implementation of [BankingRemoteDataSource] seeded with

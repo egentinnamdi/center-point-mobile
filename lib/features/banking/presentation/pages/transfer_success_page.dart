@@ -24,19 +24,33 @@ class TransferSuccessPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final receipt = controller.lastTransferReceipt ??
-            const TransferReceipt(
-              amountNaira: 15000,
-              feeNaira: 10,
-              recipientFirstName: 'Chinedu',
-              recipientFullName: 'Chinedu Emeka Okafor',
-              bankName: 'GTBank',
-              accountNumber: '0123456789',
-              narration: 'For Saturday groceries',
-              reference: 'CP-2610-8812-4471',
-              sessionId: '100004261026144112',
-              dateLabel: '26 Oct 2026, 2:41 PM',
-            );
+        final receipt = controller.lastTransferReceipt;
+        if (receipt == null) {
+          return Scaffold(
+            backgroundColor: AppColors.canvas,
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'No transfer receipt available.',
+                        style: AppTypography.bodyLarge,
+                      ),
+                      const SizedBox(height: 16),
+                      CpButton(
+                        label: 'Back to Home',
+                        onPressed: () => context.go(AppRoutes.appHome),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
 
         return Scaffold(
           backgroundColor: AppColors.canvas,

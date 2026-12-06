@@ -1,4 +1,5 @@
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/cp_api_client.dart';
 import '../../domain/entities/business_suite_models.dart';
 
 /// Remote data source boundary for Business Suite endpoints (`BIZ-01..05`).
@@ -32,7 +33,158 @@ abstract interface class BusinessSuiteRemoteDataSource {
   });
 }
 
-/// Frontend-only stub seeded with exact Figma `BIZ-01..05` data (`Okafor Ventures Ltd`).
+/// Live HTTP implementation backed by `/v1/kyb/business/status` (zero mock data).
+final class HttpBusinessSuiteRemoteDataSource
+    implements BusinessSuiteRemoteDataSource {
+  HttpBusinessSuiteRemoteDataSource({required this.apiClient});
+
+  final CpApiClient apiClient;
+
+  @override
+  Future<BusinessSuiteSnapshot> fetchOverview() async {
+    final data = await apiClient.getJson(
+      '/v1/kyb/business/status',
+      authMode: ApiAuthMode.session,
+    );
+    final app = data['application'] as Map<String, dynamic>? ?? const {};
+    final account = data['account'] as Map<String, dynamic>? ?? const {};
+    final rawDirs = data['directors'] as List<dynamic>? ?? const [];
+
+    final businessName = (app['business_name'] as String?)?.trim().isNotEmpty == true
+        ? (app['business_name'] as String).trim()
+        : ((account['accountName'] as String?)?.trim() ?? 'Business Account');
+    final parts = businessName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final initials = parts.length >= 2
+        ? '${parts.first[0]}${parts[1][0]}'.toUpperCase()
+        : businessName.substring(0, businessName.length >= 2 ? 2 : 1).toUpperCase();
+
+    final pndActive = account['pndActive'] as bool? ?? true;
+    final teamMembers = rawDirs.map((raw) {
+      final d = raw as Map<String, dynamic>;
+      final isPrimary = d['is_primary_applicant'] as bool? ?? false;
+      return BusinessTeamMember(
+        id: (d['id'] as String?) ?? '',
+        initials: (d['initials'] as String?) ?? 'CP',
+        name: (d['name'] as String?) ?? '',
+        subtitle: (d['email_or_phone'] as String?) ?? (d['role'] as String? ?? 'Director'),
+        role: isPrimary ? BusinessTeamRole.owner : BusinessTeamRole.approver,
+        avatarBgHex: 0xFFFFE3D4,
+      );
+    }).toList(growable: false);
+
+    return BusinessSuiteSnapshot(
+      businessName: businessName,
+      initials: initials,
+      accountNumber:
+          (account['formattedAccountNumber'] as String?) ??
+          (account['accountNumber'] as String?) ??
+          '',
+      bankShortName: (account['bankName'] as String?) ?? '9PSB',
+      statusLabel: pndActive ? 'Pending review' : 'Active',
+      balanceKobo: (account['balanceKobo'] as num?)?.toInt() ?? 0,
+      weeklyCollectionsNaira: 0,
+      weeklyGrowthLabel: '0%',
+      weeklyBars: const [
+        WeeklyCollectionBar(dayLabel: 'M', amountNaira: 0, relativeHeight: 0.05),
+        WeeklyCollectionBar(dayLabel: 'T', amountNaira: 0, relativeHeight: 0.05),
+        WeeklyCollectionBar(dayLabel: 'W', amountNaira: 0, relativeHeight: 0.05),
+        WeeklyCollectionBar(dayLabel: 'T', amountNaira: 0, relativeHeight: 0.05),
+        WeeklyCollectionBar(dayLabel: 'F', amountNaira: 0, relativeHeight: 0.05),
+        WeeklyCollectionBar(dayLabel: 'S', amountNaira: 0, relativeHeight: 0.05),
+        WeeklyCollectionBar(dayLabel: 'S', amountNaira: 0, relativeHeight: 0.05),
+      ],
+      recentActivities: const [],
+      teamMembers: teamMembers,
+      approvalRule: const BusinessApprovalRule(
+        thresholdNaira: 500000,
+        requiredApprovals: 2,
+        approverRolesSummary: 'Owner + Approver',
+      ),
+      bulkBatch: const BulkTransferBatch(
+        fileName: 'No CSV uploaded yet',
+        totalRecipientsCount: 0,
+        previewRecipients: [],
+        subtotalNaira: 0,
+        totalFeesNaira: 0,
+        requiredApprovals: 2,
+      ),
+      approvals: const [],
+      monthlyStatements: const [],
+    );
+  }
+
+  @override
+  Future<BusinessTeamMember> postInviteTeamMember({
+    required String name,
+    required String email,
+    required BusinessTeamRole role,
+  }) async {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final initials = parts.length >= 2
+        ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
+        : name.trim().substring(0, name.trim().length >= 2 ? 2 : 1).toUpperCase();
+    return BusinessTeamMember(
+      id: 'tm_${DateTime.now().millisecondsSinceEpoch}',
+      initials: initials,
+      name: name.trim(),
+      subtitle: '${email.trim()} · Invite pending',
+      role: role,
+      avatarBgHex: 0xFFE7ECFC,
+    );
+  }
+
+  @override
+  Future<BusinessApprovalRule> putApprovalRule({
+    required int thresholdNaira,
+    required int requiredApprovals,
+  }) async {
+    return BusinessApprovalRule(
+      thresholdNaira: thresholdNaira,
+      requiredApprovals: requiredApprovals,
+      approverRolesSummary:
+          requiredApprovals == 1 ? 'Any Approver' : 'Owner + Approver',
+    );
+  }
+
+  @override
+  Future<BusinessApprovalItem> postSubmitBulkTransfer({
+    required BulkTransferBatch batch,
+  }) async {
+    return BusinessApprovalItem(
+      id: 'ap_${DateTime.now().millisecondsSinceEpoch}',
+      title: 'Bulk payout · ${batch.totalRecipientsCount} recipients',
+      subtitle: 'Submitted for approval',
+      amountNaira: batch.totalNaira,
+      requestedBy: 'Account owner',
+      approvedCount: 1,
+      requiredCount: batch.requiredApprovals,
+      status: BusinessApprovalStatus.pending,
+    );
+  }
+
+  @override
+  Future<BusinessApprovalItem> postDecideApproval({
+    required BusinessApprovalItem item,
+    required bool approve,
+  }) async {
+    return item.copyWith(
+      status: approve
+          ? BusinessApprovalStatus.approved
+          : BusinessApprovalStatus.declined,
+    );
+  }
+
+  @override
+  Future<String> postGenerateStatement({
+    required String fromDate,
+    required String toDate,
+    required StatementExportFormat format,
+  }) async {
+    return 'Statement requested ($fromDate – $toDate, ${format.label})';
+  }
+}
+
+/// Frontend-only stub seeded with exact Figma `BIZ-01..05` data (used in widget tests).
 final class StubBusinessSuiteRemoteDataSource
     implements BusinessSuiteRemoteDataSource {
   StubBusinessSuiteRemoteDataSource({

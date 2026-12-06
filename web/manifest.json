@@ -1,11 +1,11 @@
 {
-    "name": "center_point_mobile",
-    "short_name": "center_point_mobile",
+    "name": "Center Point",
+    "short_name": "Center Point",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#15193B",
+    "theme_color": "#15193B",
+    "description": "Center Point — Modern Digital Banking for Nigeria.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

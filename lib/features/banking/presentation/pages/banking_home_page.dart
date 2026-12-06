@@ -48,9 +48,13 @@ class _BankingHomePageState extends State<BankingHomePage> {
         final c = widget.controller;
         return SafeArea(
           bottom: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            child: Column(
+          child: RefreshIndicator(
+            color: AppColors.primaryOrange,
+            onRefresh: c.loadDashboard,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Top Bar
@@ -97,16 +101,7 @@ class _BankingHomePageState extends State<BankingHomePage> {
                     _CircleIconButton(
                       key: const Key('home_support_btn'),
                       icon: CpIconName.headset,
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Center Point 24/7 Support · support@centerpoint.ng',
-                            ),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
+                      onTap: () => context.push(AppRoutes.supportChat),
                     ),
                     const SizedBox(width: 8),
                     Stack(
@@ -314,9 +309,13 @@ class _BankingHomePageState extends State<BankingHomePage> {
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () {
-                      Clipboard.setData(
-                        const ClipboardData(text: 'https://centerpoint.ng/r/adaeze'),
-                      );
+                      final slug = widget.controller.handle
+                          .replaceAll('@', '')
+                          .trim();
+                      final refLink = slug.isNotEmpty
+                          ? 'https://centerpoint.ng/r/$slug'
+                          : 'https://centerpoint.ng/r';
+                      Clipboard.setData(ClipboardData(text: refLink));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Referral link copied — earn ₦500 per friend!'),
@@ -395,6 +394,7 @@ class _BankingHomePageState extends State<BankingHomePage> {
 
                 // Recent Transactions Card
                 Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 4,
@@ -403,25 +403,63 @@ class _BankingHomePageState extends State<BankingHomePage> {
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Column(
-                    children: [
-                      for (int i = 0; i < c.recentHomeTransactions.length; i++) ...[
-                        if (i > 0)
-                          const Divider(height: 1, color: AppColors.border),
-                        TransactionRowTile(
-                          transaction: c.recentHomeTransactions[i],
-                          useHomeSubtitle: true,
-                          onTap: () {
-                            c.selectTransaction(c.recentHomeTransactions[i]);
-                            context.push(AppRoutes.transactionDetails);
-                          },
+                  child: c.recentHomeTransactions.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 28),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.canvas,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: const CpIcon(
+                                  CpIconName.receipt,
+                                  size: 22,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'No transactions yet',
+                                style: AppTypography.labelMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Your transfers, deposits, and bill payments will appear here.',
+                                textAlign: TextAlign.center,
+                                style: AppTypography.captionMedium,
+                              ),
+                            ],
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            for (int i = 0;
+                                i < c.recentHomeTransactions.length;
+                                i++) ...[
+                              if (i > 0)
+                                const Divider(height: 1, color: AppColors.border),
+                              TransactionRowTile(
+                                transaction: c.recentHomeTransactions[i],
+                                useHomeSubtitle: true,
+                                onTap: () {
+                                  c.selectTransaction(
+                                    c.recentHomeTransactions[i],
+                                  );
+                                  context.push(AppRoutes.transactionDetails);
+                                },
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                    ],
-                  ),
                 ),
               ],
             ),
+          ),
           ),
         );
       },

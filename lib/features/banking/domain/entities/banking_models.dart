@@ -131,6 +131,7 @@ final class ElectricityMeterInfo {
     required this.meterNumber,
     required this.customerName,
     required this.customerAddress,
+    this.otherField,
   });
 
   final String discoName;
@@ -138,6 +139,7 @@ final class ElectricityMeterInfo {
   final String meterNumber;
   final String customerName;
   final String customerAddress;
+  final String? otherField;
 }
 
 enum BankingTransactionType {

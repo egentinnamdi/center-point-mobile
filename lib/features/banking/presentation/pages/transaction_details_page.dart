@@ -24,27 +24,33 @@ class TransactionDetailsPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final tx = controller.selectedTransaction ??
-            const BankingTransaction(
-              id: 'tx_1',
-              initials: 'CO',
-              title: 'Chinedu Emeka Okafor',
-              subtitle: 'Transfer · 2:41 PM',
-              homeSubtitle: 'GTBank · Today, 2:41 PM',
-              dateGroup: 'TODAY',
-              amountFormatted: '-₦15,010',
-              detailAmountFormatted: '-₦15,010.00',
-              type: BankingTransactionType.transferOut,
-              status: BankingTransactionStatus.successful,
-              recipientName: 'Chinedu Emeka Okafor',
-              bankName: 'GTBank',
-              accountNumber: '0123456789',
-              narration: 'For Saturday groceries',
-              feeFormatted: '₦10.00',
-              sessionId: '100004261026144112',
-              reference: 'CP-2610-8812-4471',
-              dateLabel: '26 Oct 2026, 2:41 PM',
-            );
+        final tx = controller.selectedTransaction;
+        if (tx == null) {
+          return Scaffold(
+            backgroundColor: AppColors.canvas,
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: Column(
+                  children: [
+                    CpHeader(
+                      title: 'Transaction details',
+                      onBack: () => context.pop(),
+                    ),
+                    const Expanded(
+                      child: Center(
+                        child: Text(
+                          'No transaction selected.',
+                          style: AppTypography.bodyLarge,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
 
         final (Color bg, Color fg, CpIconName icon) =
             tx.status == BankingTransactionStatus.failedReversed

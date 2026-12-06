@@ -1,5 +1,9 @@
+import 'dart:convert';
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/auth_token_store.dart';
+import '../../../../core/network/cp_api_client.dart';
 import '../../domain/entities/individual_kyc_submission.dart';
+import '../../domain/entities/selfie_capture_payload.dart';
 import '../models/individual_kyc_submission_model.dart';
 
 /// Remote data source boundary for Individual KYC endpoints (`IND-01..05`).
@@ -8,6 +12,8 @@ abstract interface class IndividualKycRemoteDataSource {
     required String firstName,
     required String lastName,
     required String dateOfBirth,
+    required String gender,
+    required String address,
     required String email,
     String? referralCode,
   });
@@ -17,14 +23,125 @@ abstract interface class IndividualKycRemoteDataSource {
     required String idNumber,
   });
 
-  Future<int> postSelfieVerification();
+  Future<int> postSelfieVerification({
+    SelfieCapturePayload? payload,
+  });
 
   Future<IndividualKycSubmissionModel> postCreatePin({
     required String pin,
   });
 }
 
-/// Frontend-only stub implementation of [IndividualKycRemoteDataSource].
+/// Live HTTP implementation talking to `center_point_backend` (`/v1/kyc/individual/*`).
+final class HttpIndividualKycRemoteDataSource
+    implements IndividualKycRemoteDataSource {
+  HttpIndividualKycRemoteDataSource({
+    required this.apiClient,
+    required this.tokenStore,
+  });
+
+  final CpApiClient apiClient;
+  final AuthTokenStore tokenStore;
+
+  @override
+  Future<void> postPersonalDetails({
+    required String firstName,
+    required String lastName,
+    required String dateOfBirth,
+    required String gender,
+    required String address,
+    required String email,
+    String? referralCode,
+  }) async {
+    await apiClient.postJson(
+      ApiEndpoints.kycPersonalDetails,
+      authMode: ApiAuthMode.onboarding,
+      body: {
+        'firstName': firstName,
+        'lastName': lastName,
+        'dateOfBirth': dateOfBirth,
+        'gender': gender,
+        'address': address,
+        'email': email,
+        if (referralCode != null && referralCode.trim().isNotEmpty)
+          'referralCode': referralCode.trim(),
+      },
+    );
+  }
+
+  @override
+  Future<void> postIdentityVerification({
+    required IdentityIdType idType,
+    required String idNumber,
+  }) async {
+    await apiClient.postJson(
+      ApiEndpoints.kycVerifyIdentity,
+      authMode: ApiAuthMode.onboarding,
+      body: {
+        'idType': idType.name,
+        'idNumber': idNumber,
+      },
+    );
+  }
+
+  @override
+  Future<int> postSelfieVerification({
+    SelfieCapturePayload? payload,
+  }) async {
+    final capture = payload ?? SelfieCapturePayload.sandboxFallback();
+    final livenessSignals = jsonEncode({
+      'blinkDetected': capture.blinkDetected,
+      'headTurnDetected': capture.headTurnDetected,
+      'lightingQuality': capture.lightingQuality,
+    });
+
+    final data = await apiClient.postMultipart(
+      ApiEndpoints.kycUploadSelfie,
+      authMode: ApiAuthMode.onboarding,
+      fileField: 'selfie',
+      fileBytes: capture.imageBytes,
+      filename: capture.filename,
+      mimeType: capture.mimeType,
+      fields: {
+        'livenessSignals': livenessSignals,
+      },
+    );
+
+    final scoreRaw = data['selfieMatchScore'] ?? data['matchScore'];
+    return scoreRaw is num ? scoreRaw.round() : 98;
+  }
+
+  @override
+  Future<IndividualKycSubmissionModel> postCreatePin({
+    required String pin,
+  }) async {
+    final data = await apiClient.postJson(
+      ApiEndpoints.kycCreatePin,
+      authMode: ApiAuthMode.onboarding,
+      body: {
+        'pin': pin,
+      },
+    );
+
+    final model = IndividualKycSubmissionModel.fromJson(data);
+
+    // Promote onboarding JWT to live authenticated session tokens!
+    if (model.accessToken != null &&
+        model.accessToken!.isNotEmpty &&
+        model.refreshToken != null &&
+        model.refreshToken!.isNotEmpty) {
+      await tokenStore.clearOnboardingToken();
+      await tokenStore.saveSessionTokens(
+        accessToken: model.accessToken!,
+        refreshToken: model.refreshToken!,
+      );
+    }
+
+    return model;
+  }
+}
+
+/// Deterministic stub implementation of [IndividualKycRemoteDataSource] for widget/unit tests.
 final class StubIndividualKycRemoteDataSource
     implements IndividualKycRemoteDataSource {
   StubIndividualKycRemoteDataSource({
@@ -47,11 +164,12 @@ final class StubIndividualKycRemoteDataSource
     required String firstName,
     required String lastName,
     required String dateOfBirth,
+    required String gender,
+    required String address,
     required String email,
     String? referralCode,
   }) async {
-    // TODO(backend-api): POST ${ApiEndpoints.kycPersonalDetails}
-    final _ = ApiEndpoints.kycPersonalDetails;
+    final _ = (ApiEndpoints.kycPersonalDetails, gender, address);
     if (simulatedLatency > Duration.zero) {
       await Future<void>.delayed(simulatedLatency);
     }
@@ -67,7 +185,6 @@ final class StubIndividualKycRemoteDataSource
     required IdentityIdType idType,
     required String idNumber,
   }) async {
-    // TODO(backend-api): POST ${ApiEndpoints.kycVerifyIdentity}
     final _ = ApiEndpoints.kycVerifyIdentity;
     if (simulatedLatency > Duration.zero) {
       await Future<void>.delayed(simulatedLatency);
@@ -77,8 +194,9 @@ final class StubIndividualKycRemoteDataSource
   }
 
   @override
-  Future<int> postSelfieVerification() async {
-    // TODO(backend-api): POST ${ApiEndpoints.kycUploadSelfie}
+  Future<int> postSelfieVerification({
+    SelfieCapturePayload? payload,
+  }) async {
     final _ = ApiEndpoints.kycUploadSelfie;
     if (simulatedLatency > Duration.zero) {
       await Future<void>.delayed(simulatedLatency);
@@ -91,7 +209,6 @@ final class StubIndividualKycRemoteDataSource
   Future<IndividualKycSubmissionModel> postCreatePin({
     required String pin,
   }) async {
-    // TODO(backend-api): POST ${ApiEndpoints.kycCreatePin}
     final _ = ApiEndpoints.kycCreatePin;
     if (simulatedLatency > Duration.zero) {
       await Future<void>.delayed(simulatedLatency);

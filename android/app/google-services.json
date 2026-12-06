@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "694331055202",
+    "project_id": "center-point-ng-2026",
+    "storage_bucket": "center-point-ng-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:694331055202:android:a13e30897d9672eafb453b",
+        "android_client_info": {
+          "package_name": "ng.centerpoint.center_point_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8eF1A-NCKhoE_ujygFvMz_dAkUNdEftw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

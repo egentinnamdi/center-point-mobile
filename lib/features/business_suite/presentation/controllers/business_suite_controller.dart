@@ -14,7 +14,14 @@ class BusinessSuiteController extends ChangeNotifier {
     required this.submitBulkTransferUseCase,
     required this.decideApprovalUseCase,
     required this.generateBusinessStatementUseCase,
-  });
+    bool prefillDemoInputs = true,
+  })  : _businessName = prefillDemoInputs ? 'Okafor Ventures Ltd' : '',
+        _initials = prefillDemoInputs ? 'OV' : 'CP',
+        _accountNumber = prefillDemoInputs ? '7012 884 106' : '',
+        _statusLabel = prefillDemoInputs ? 'Active' : 'Pending',
+        _balanceKobo = prefillDemoInputs ? 486230000 : 0,
+        _weeklyCollectionsNaira = prefillDemoInputs ? 1284500 : 0,
+        _weeklyGrowthLabel = prefillDemoInputs ? '+18%' : '0%';
 
   final GetBusinessOverviewUseCase getBusinessOverviewUseCase;
   final InviteTeamMemberUseCase inviteTeamMemberUseCase;
@@ -27,14 +34,14 @@ class BusinessSuiteController extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
-  String _businessName = 'Okafor Ventures Ltd';
-  String _initials = 'OV';
-  String _accountNumber = '7012 884 106';
+  String _businessName;
+  String _initials;
+  String _accountNumber;
   String _bankShortName = '9PSB';
-  String _statusLabel = 'Active';
-  int _balanceKobo = 486230000;
-  int _weeklyCollectionsNaira = 1284500;
-  String _weeklyGrowthLabel = '+18%';
+  String _statusLabel;
+  int _balanceKobo;
+  int _weeklyCollectionsNaira;
+  String _weeklyGrowthLabel;
   List<WeeklyCollectionBar> _weeklyBars = const [];
   List<BusinessActivityEntry> _recentActivities = const [];
   List<BusinessTeamMember> _teamMembers = const [];

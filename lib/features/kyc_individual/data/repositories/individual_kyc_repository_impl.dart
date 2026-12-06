@@ -2,6 +2,7 @@ import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/individual_kyc_submission.dart';
+import '../../domain/entities/selfie_capture_payload.dart';
 import '../../domain/repositories/individual_kyc_repository.dart';
 import '../datasources/individual_kyc_remote_data_source.dart';
 
@@ -11,11 +12,24 @@ final class IndividualKycRepositoryImpl implements IndividualKycRepository {
 
   final IndividualKycRemoteDataSource remoteDataSource;
 
+  Failure _mapException(AppException e) {
+    return switch (e) {
+      NetworkException() => NetworkFailure(e.message),
+      ValidationException() => ValidationFailure(e.message),
+      UnauthorizedException() =>
+        ServerFailure(e.message, statusCode: e.statusCode ?? 401),
+      ServerException() => ServerFailure(e.message, statusCode: e.statusCode),
+      CacheException() => CacheFailure(e.message),
+    };
+  }
+
   @override
   Future<Result<void>> savePersonalDetails({
     required String firstName,
     required String lastName,
     required String dateOfBirth,
+    required String gender,
+    required String address,
     required String email,
     String? referralCode,
   }) async {
@@ -24,12 +38,14 @@ final class IndividualKycRepositoryImpl implements IndividualKycRepository {
         firstName: firstName,
         lastName: lastName,
         dateOfBirth: dateOfBirth,
+        gender: gender,
+        address: address,
         email: email,
         referralCode: referralCode,
       );
       return const Success(null);
     } on AppException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(ServerFailure('Could not save personal details.'));
     }
@@ -47,19 +63,23 @@ final class IndividualKycRepositoryImpl implements IndividualKycRepository {
       );
       return const Success(null);
     } on AppException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(ServerFailure('Could not verify identity number.'));
     }
   }
 
   @override
-  Future<Result<int>> submitSelfieVerification() async {
+  Future<Result<int>> submitSelfieVerification({
+    SelfieCapturePayload? payload,
+  }) async {
     try {
-      final score = await remoteDataSource.postSelfieVerification();
+      final score = await remoteDataSource.postSelfieVerification(
+        payload: payload,
+      );
       return Success(score);
     } on AppException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(ServerFailure('Selfie verification failed.'));
     }
@@ -73,7 +93,7 @@ final class IndividualKycRepositoryImpl implements IndividualKycRepository {
       final dto = await remoteDataSource.postCreatePin(pin: pin);
       return Success(dto.toEntity());
     } on AppException catch (e) {
-      return Err(ServerFailure(e.message, statusCode: e.statusCode));
+      return Err(_mapException(e));
     } catch (_) {
       return const Err(ServerFailure('Could not create transaction PIN.'));
     }

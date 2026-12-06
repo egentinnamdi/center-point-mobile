@@ -2,17 +2,25 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/usecase/use_case.dart';
 import '../entities/individual_kyc_submission.dart';
+import '../entities/selfie_capture_payload.dart';
 import '../repositories/individual_kyc_repository.dart';
 
+final class CaptureSelfieParams {
+  const CaptureSelfieParams({this.payload});
+
+  final SelfieCapturePayload? payload;
+}
+
 /// Captures and verifies liveness + face match (`IND-03`).
-final class CaptureSelfieMatchUseCase implements UseCase<int, NoParams> {
+final class CaptureSelfieMatchUseCase
+    implements UseCase<int, CaptureSelfieParams> {
   const CaptureSelfieMatchUseCase(this.repository);
 
   final IndividualKycRepository repository;
 
   @override
-  Future<Result<int>> call(NoParams params) {
-    return repository.submitSelfieVerification();
+  Future<Result<int>> call(CaptureSelfieParams params) {
+    return repository.submitSelfieVerification(payload: params.payload);
   }
 }
 

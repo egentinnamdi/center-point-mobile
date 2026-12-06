@@ -10,7 +10,7 @@ import '../../../../core/widgets/cp_status_pill.dart';
 import '../controllers/banking_controller.dart';
 
 /// `APP-12` — Add Money (9PSB NUBAN Virtual Account + USSD + Card Coming Soon).
-class AddMoneyPage extends StatelessWidget {
+class AddMoneyPage extends StatefulWidget {
   const AddMoneyPage({
     super.key,
     required this.controller,
@@ -19,7 +19,19 @@ class AddMoneyPage extends StatelessWidget {
   final BankingController controller;
 
   @override
+  State<AddMoneyPage> createState() => _AddMoneyPageState();
+}
+
+class _AddMoneyPageState extends State<AddMoneyPage> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => widget.controller.ensureLoaded());
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {

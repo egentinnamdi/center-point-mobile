@@ -20,7 +20,7 @@ class BusinessDirectorsPage extends StatelessWidget {
 
   void _openAddDirectorSheet(BuildContext context) {
     final nameCtrl = TextEditingController();
-    final shareCtrl = TextEditingController(text: '25');
+    final shareCtrl = TextEditingController();
     final contactCtrl = TextEditingController();
 
     showModalBottomSheet<void>(
@@ -46,20 +46,20 @@ class BusinessDirectorsPage extends StatelessWidget {
               const SizedBox(height: 16),
               CpTextField(
                 label: 'Full name',
-                hintText: 'e.g. Tunde Bello',
+                hintText: 'Enter director full name',
                 controller: nameCtrl,
               ),
               const SizedBox(height: 12),
               CpTextField(
                 label: 'Shareholding (%)',
-                hintText: '25',
+                hintText: 'e.g. 50',
                 keyboardType: TextInputType.number,
                 controller: shareCtrl,
               ),
               const SizedBox(height: 12),
               CpTextField(
                 label: 'Email or phone',
-                hintText: 'director@company.ng',
+                hintText: 'name@company.com or 080...',
                 controller: contactCtrl,
               ),
               const SizedBox(height: 18),
@@ -124,12 +124,33 @@ class BusinessDirectorsPage extends StatelessWidget {
                               style: AppTypography.bodyLarge,
                             ),
                             const SizedBox(height: 18),
-                            for (final director in controller.directors) ...[
-                              _DirectorCard(director: director),
+                            if (controller.directors.isEmpty) ...[
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Text(
+                                  'No directors added yet. Tap below to add the business owner or directors holding 25% or more.',
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
                               const SizedBox(height: 12),
+                            ] else ...[
+                              for (final director in controller.directors) ...[
+                                _DirectorCard(director: director),
+                                const SizedBox(height: 12),
+                              ],
                             ],
                             CpButton(
-                              label: 'Add another director',
+                              label: controller.directors.isEmpty
+                                  ? 'Add director'
+                                  : 'Add another director',
                               variant: CpButtonVariant.secondary,
                               height: 52,
                               leading: const CpIcon(

@@ -8,11 +8,62 @@ import '../../domain/usecases/get_pnd_compliance_snapshot_use_case.dart';
 final class PndComplianceController extends ChangeNotifier {
   PndComplianceController({
     required this.getPndComplianceSnapshotUseCase,
-  });
+    this.useLiveBackend = false,
+  }) : _snapshot = useLiveBackend ? _liveInitialSnapshot : _demoStubSnapshot;
 
   final GetPndComplianceSnapshotUseCase getPndComplianceSnapshotUseCase;
+  final bool useLiveBackend;
 
-  PndComplianceSnapshot _snapshot = const PndComplianceSnapshot(
+  /// Only enabled in local stub/widget-test mode (`useLiveBackend == false`).
+  /// Live app users MUST NEVER be able to self-approve from inside the app.
+  bool get allowPreviewControls => !useLiveBackend;
+
+  static const PndComplianceSnapshot _liveInitialSnapshot =
+      PndComplianceSnapshot(
+    accountHolderName: 'Center Point Account',
+    initials: 'CP',
+    accountNumber: 'Loading…',
+    bankName: '9PSB',
+    balanceFormatted: '₦0.00',
+    statusBadgeLabel: 'In review',
+    actionReason:
+        'Your verification needs another look before we can lift Post-No-Debit.',
+    actionTip:
+        'Tip: Face a window or bright light and hold your phone at eye level.',
+    actionBadgeLabel: 'Resubmission requested',
+    pndActive: true,
+    reviewStatus: 'pending_review',
+    timelineSteps: [
+      VerificationTimelineStep(
+        title: 'Phone number',
+        subtitle: 'Verified via SMS OTP',
+        state: VerificationStepState.completed,
+      ),
+      VerificationTimelineStep(
+        title: 'Personal details',
+        subtitle: 'Submitted',
+        state: VerificationStepState.completed,
+      ),
+      VerificationTimelineStep(
+        title: 'Identity & selfie check',
+        subtitle: 'Submitted for review',
+        state: VerificationStepState.completed,
+      ),
+      VerificationTimelineStep(
+        title: 'Compliance review',
+        subtitle: 'Pending admin approval · usually within 24 hrs',
+        state: VerificationStepState.inProgress,
+      ),
+      VerificationTimelineStep(
+        title: 'Full account access',
+        subtitle: 'Transfers, bills & cards',
+        state: VerificationStepState.locked,
+      ),
+    ],
+    recentActivities: [],
+  );
+
+  static const PndComplianceSnapshot _demoStubSnapshot = PndComplianceSnapshot(
     accountHolderName: 'Adaeze Nwosu',
     initials: 'AN',
     accountNumber: '9012 345 678',
@@ -65,6 +116,8 @@ final class PndComplianceController extends ChangeNotifier {
       ),
     ],
   );
+
+  PndComplianceSnapshot _snapshot;
   PndComplianceSnapshot get snapshot => _snapshot;
 
   bool _hideBalance = false;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -16,6 +17,81 @@ class BusinessDocumentsPage extends StatelessWidget {
   const BusinessDocumentsPage({super.key, required this.controller});
 
   final BusinessKybController controller;
+
+  Future<void> _pickAndUpload(BuildContext context, BusinessDocumentItem doc) async {
+    if (!controller.useDevicePicker) {
+      await controller.uploadDocument(doc.id);
+      return;
+    }
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Upload ${doc.title}', style: AppTypography.titleLarge),
+                const SizedBox(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CpIcon(
+                    CpIconName.camera,
+                    size: 22,
+                    color: AppColors.brandNavy,
+                  ),
+                  title: const Text('Take photo of document'),
+                  onTap: () => Navigator.of(sheetCtx).pop(ImageSource.camera),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CpIcon(
+                    CpIconName.file,
+                    size: 22,
+                    color: AppColors.brandNavy,
+                  ),
+                  title: const Text('Choose from gallery'),
+                  onTap: () => Navigator.of(sheetCtx).pop(ImageSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (source == null) return;
+
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: source,
+      maxWidth: 1800,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+
+    final bytes = await picked.readAsBytes();
+    final lowerName = picked.name.toLowerCase();
+    final mime = lowerName.endsWith('.png')
+        ? 'image/png'
+        : lowerName.endsWith('.webp')
+            ? 'image/webp'
+            : 'image/jpeg';
+
+    await controller.uploadDocument(
+      doc.id,
+      fileBytes: bytes,
+      fileName: picked.name,
+      mimeType: mime,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +133,18 @@ class BusinessDocumentsPage extends StatelessWidget {
                             for (final doc in controller.documents) ...[
                               _DocumentCard(
                                 document: doc,
-                                onUploadTap: () =>
-                                    controller.uploadDocument(doc.id),
+                                onUploadTap: () => _pickAndUpload(context, doc),
                               ),
                               const SizedBox(height: 12),
+                            ],
+                            if (controller.errorMessage != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                controller.errorMessage!,
+                                style: AppTypography.captionMedium.copyWith(
+                                  color: AppColors.danger,
+                                ),
+                              ),
                             ],
                             const SizedBox(height: 12),
                           ],

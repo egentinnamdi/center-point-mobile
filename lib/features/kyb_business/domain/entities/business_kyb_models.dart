@@ -46,6 +46,8 @@ final class BusinessDocumentItem {
     this.fileName,
     this.fileSizeLabel,
     this.uploadProgress = 0,
+    this.fileBytes,
+    this.mimeType,
   });
 
   final String id;
@@ -55,6 +57,8 @@ final class BusinessDocumentItem {
   final String? fileName;
   final String? fileSizeLabel;
   final int uploadProgress;
+  final List<int>? fileBytes;
+  final String? mimeType;
 
   String get subtitle {
     if (fileName != null && fileSizeLabel != null) {
@@ -68,6 +72,8 @@ final class BusinessDocumentItem {
     String? fileName,
     String? fileSizeLabel,
     int? uploadProgress,
+    List<int>? fileBytes,
+    String? mimeType,
   }) {
     return BusinessDocumentItem(
       id: id,
@@ -77,6 +83,8 @@ final class BusinessDocumentItem {
       fileName: fileName ?? this.fileName,
       fileSizeLabel: fileSizeLabel ?? this.fileSizeLabel,
       uploadProgress: uploadProgress ?? this.uploadProgress,
+      fileBytes: fileBytes ?? this.fileBytes,
+      mimeType: mimeType ?? this.mimeType,
     );
   }
 }

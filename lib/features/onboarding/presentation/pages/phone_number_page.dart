@@ -102,20 +102,26 @@ class _PhoneNumberPageState extends State<PhoneNumberPage> {
                   children: [
                     CpHeader(onBack: () => context.pop()),
                     const SizedBox(height: 16),
-                    const CpStepProgressBar(currentStep: 1, totalSteps: 5),
-                    const SizedBox(height: 16),
+                    if (!ctrl.isSignInFlow) ...[
+                      const CpStepProgressBar(currentStep: 1, totalSteps: 5),
+                      const SizedBox(height: 16),
+                    ],
                     Expanded(
                       child: SingleChildScrollView(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'What’s your phone number?',
+                            Text(
+                              ctrl.isSignInFlow
+                                  ? 'Welcome back'
+                                  : 'What’s your phone number?',
                               style: AppTypography.headingLarge,
                             ),
                             const SizedBox(height: 16),
-                            const Text(
-                              'We’ll text you a 6-digit code to confirm it’s you.',
+                            Text(
+                              ctrl.isSignInFlow
+                                  ? 'Enter your phone number and we’ll send a 6-digit code to sign you in.'
+                                  : 'We’ll text you a 6-digit code to confirm it’s you.',
                               style: AppTypography.bodyLarge,
                             ),
                             const SizedBox(height: 20),
@@ -177,71 +183,83 @@ class _PhoneNumberPageState extends State<PhoneNumberPage> {
                                       keyboardType: TextInputType.phone,
                                       inputFormatters: [
                                         FilteringTextInputFormatter.digitsOnly,
-                                        LengthLimitingTextInputFormatter(11),
                                         const NigerianPhoneInputFormatter(),
                                       ],
                                       onChanged: ctrl.updatePhoneNumber,
                                       style: AppTypography.inputValue,
                                       cursorColor: AppColors.primaryOrange,
                                       decoration: const InputDecoration(
-                                        hintText: '803 456 7890',
+                                        hintText: '800 000 0000',
                                       ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 16),
-                            GestureDetector(
-                              key: const Key('terms_checkbox'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: ctrl.toggleTermsAgreement,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AnimatedContainer(
-                                    duration: const Duration(milliseconds: 150),
-                                    width: 20,
-                                    height: 20,
-                                    decoration: BoxDecoration(
-                                      color: ctrl.agreedToTerms
-                                          ? AppColors.primaryOrange
-                                          : AppColors.surface,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: ctrl.agreedToTerms
-                                          ? null
-                                          : Border.all(
-                                              color: AppColors.border,
-                                              width: 1.5,
-                                            ),
+                            if (!ctrl.isSignInFlow) ...[
+                              const SizedBox(height: 16),
+                              GestureDetector(
+                                key: const Key('terms_checkbox'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: ctrl.toggleTermsAgreement,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AnimatedContainer(
+                                      duration: const Duration(milliseconds: 150),
+                                      width: 20,
+                                      height: 20,
+                                      decoration: BoxDecoration(
+                                        color: ctrl.agreedToTerms
+                                            ? AppColors.primaryOrange
+                                            : AppColors.surface,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: ctrl.agreedToTerms
+                                            ? null
+                                            : Border.all(
+                                                color: AppColors.border,
+                                                width: 1.5,
+                                              ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: ctrl.agreedToTerms
+                                          ? const CpIcon(
+                                              CpIconName.check,
+                                              size: 14,
+                                              color: AppColors.surface,
+                                            )
+                                          : null,
                                     ),
-                                    alignment: Alignment.center,
-                                    child: ctrl.agreedToTerms
-                                        ? const CpIcon(
-                                            CpIconName.check,
-                                            size: 14,
-                                            color: AppColors.surface,
-                                          )
-                                        : null,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'I agree to Center Point’s Terms of Use and Privacy Policy.',
-                                      style: AppTypography.bodyMedium.copyWith(
-                                        color: AppColors.textSecondary,
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'I agree to Center Point’s Terms of Use and Privacy Policy.',
+                                        style: AppTypography.bodyMedium.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                             if (ctrl.errorMessage != null) ...[
                               const SizedBox(height: 12),
-                              Text(
-                                ctrl.errorMessage!,
-                                style: AppTypography.captionMedium.copyWith(
-                                  color: AppColors.danger,
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.dangerBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  ctrl.errorMessage!,
+                                  style: AppTypography.captionMedium.copyWith(
+                                    color: AppColors.danger,
+                                  ),
                                 ),
                               ),
                             ],
@@ -252,7 +270,7 @@ class _PhoneNumberPageState extends State<PhoneNumberPage> {
                     CpButton(
                       label: 'Send code',
                       isLoading: ctrl.isLoading,
-                      onPressed: ctrl.canSendCode ? _handleSendCode : null,
+                      onPressed: ctrl.isLoading ? null : _handleSendCode,
                     ),
                   ],
                 ),

@@ -72,7 +72,7 @@ class _BusinessTeamRolesPageState extends State<BusinessTeamRolesPage> {
                   CpTextField(
                     key: const Key('invite_member_email'),
                     label: 'Work email',
-                    hintText: 'kola@okaforventures.ng',
+                    hintText: 'name@company.com',
                     keyboardType: TextInputType.emailAddress,
                     controller: emailCtrl,
                   ),

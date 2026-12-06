@@ -29,6 +29,7 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
   Timer? _navTimer;
+  Future<bool>? _sessionCheckFuture;
   bool _navigated = false;
 
   @override
@@ -54,6 +55,7 @@ class _SplashPageState extends State<SplashPage>
 
   Future<void> _bootstrapSession() async {
     final hasSessionFuture = widget.controller.checkExistingSession();
+    _sessionCheckFuture = hasSessionFuture;
     if (widget.autoNavigateDelay > Duration.zero) {
       _navTimer = Timer(widget.autoNavigateDelay, () async {
         final hasSession = await hasSessionFuture;
@@ -63,11 +65,30 @@ class _SplashPageState extends State<SplashPage>
     }
   }
 
+  Future<void> _handleTap() async {
+    if (_navigated || !mounted) return;
+    final hasSession = await (_sessionCheckFuture ?? Future.value(false));
+    if (!mounted || _navigated) return;
+    _goNext(hasSession: hasSession);
+  }
+
   void _goNext({bool hasSession = false}) {
     if (_navigated || !mounted) return;
     _navigated = true;
     _navTimer?.cancel();
-    context.go(hasSession ? AppRoutes.appHome : AppRoutes.welcome);
+    if (!hasSession) {
+      context.go(AppRoutes.welcome);
+      return;
+    }
+    if (widget.controller.lastSessionPndActive) {
+      context.go(AppRoutes.pndHomeRestricted);
+      return;
+    }
+    context.go(
+      widget.controller.lastSessionIsBusiness
+          ? AppRoutes.bizHome
+          : AppRoutes.appHome,
+    );
   }
 
   @override
@@ -85,7 +106,7 @@ class _SplashPageState extends State<SplashPage>
         backgroundColor: AppColors.brandNavy,
         body: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => _goNext(),
+          onTap: () => unawaited(_handleTap()),
           child: SafeArea(
             child: Center(
               child: FadeTransition(

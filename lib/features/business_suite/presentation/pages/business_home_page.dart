@@ -71,10 +71,10 @@ class _BusinessHomePageState extends State<BusinessHomePage> {
                       color: AppColors.brandNavy,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Text(
-                        'OV',
-                        style: TextStyle(
+                        widget.controller.initials,
+                        style: const TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           color: AppColors.surface,
                           fontWeight: FontWeight.w500,
@@ -83,11 +83,15 @@ class _BusinessHomePageState extends State<BusinessHomePage> {
                     ),
                   ),
                   title: Text(
-                    widget.controller.businessName,
+                    widget.controller.businessName.isNotEmpty
+                        ? widget.controller.businessName
+                        : 'Business Account',
                     style: AppTypography.labelMedium,
                   ),
-                  subtitle: const Text(
-                    'Business · 7012 884 106',
+                  subtitle: Text(
+                    widget.controller.accountNumber.isNotEmpty
+                        ? 'Business · ${widget.controller.accountNumber}'
+                        : 'Business account',
                     style: AppTypography.captionMedium,
                   ),
                   trailing: const CpIcon(
@@ -110,7 +114,7 @@ class _BusinessHomePageState extends State<BusinessHomePage> {
                     ),
                     child: Center(
                       child: Text(
-                        'AN',
+                        'CP',
                         style: AppTypography.labelMedium.copyWith(
                           color: AppColors.primaryOrange,
                         ),
@@ -118,11 +122,11 @@ class _BusinessHomePageState extends State<BusinessHomePage> {
                     ),
                   ),
                   title: const Text(
-                    'Adaeze Nwosu',
+                    'Personal account',
                     style: AppTypography.labelMedium,
                   ),
                   subtitle: const Text(
-                    'Personal · 9012 345 678',
+                    'Switch to personal banking',
                     style: AppTypography.captionMedium,
                   ),
                   onTap: () {
@@ -139,14 +143,18 @@ class _BusinessHomePageState extends State<BusinessHomePage> {
   }
 
   void _copyPaymentLink() {
-    const link = 'https://pay.centerpoint.ng/okafor-ventures';
-    Clipboard.setData(const ClipboardData(text: link));
+    final slug = widget.controller.businessName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-|-$'), '');
+    final link = 'https://pay.centerpoint.ng/${slug.isEmpty ? 'business' : slug}';
+    Clipboard.setData(ClipboardData(text: link));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Payment link copied: $link'),
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -436,6 +444,7 @@ class _BusinessHomePageState extends State<BusinessHomePage> {
 
                   // Recent Business Activity Card (`10:1118`)
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 4,
@@ -444,9 +453,44 @@ class _BusinessHomePageState extends State<BusinessHomePage> {
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < c.recentActivities.length; i++) ...[
+                    child: c.recentActivities.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 28),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.canvas,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const CpIcon(
+                                    CpIconName.receipt,
+                                    size: 22,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'No transactions yet',
+                                  style: AppTypography.labelMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Incoming business collections and payouts will appear here.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.captionMedium,
+                                ),
+                              ],
+                            ),
+                          )
+                        : Column(
+                            children: [
+                              for (int i = 0;
+                                  i < c.recentActivities.length;
+                                  i++) ...[
                           if (i > 0)
                             const Divider(height: 1, color: AppColors.border),
                           Padding(

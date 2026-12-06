@@ -11,10 +11,35 @@ import '../controllers/pnd_compliance_controller.dart';
 import '../widgets/pnd_transfer_blocked_sheet.dart';
 
 /// `PND-01 · Home — restricted` (`5:406`).
-class PndHomeRestrictedPage extends StatelessWidget {
+class PndHomeRestrictedPage extends StatefulWidget {
   const PndHomeRestrictedPage({super.key, required this.controller});
 
   final PndComplianceController controller;
+
+  @override
+  State<PndHomeRestrictedPage> createState() => _PndHomeRestrictedPageState();
+}
+
+class _PndHomeRestrictedPageState extends State<PndHomeRestrictedPage> {
+  bool _redirectedOnApproval = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(_syncStatus);
+  }
+
+  Future<void> _syncStatus() async {
+    await widget.controller.refreshStatus();
+    if (!mounted || _redirectedOnApproval) return;
+    final snap = widget.controller.snapshot;
+    if (!snap.pndActive || snap.reviewStatus == 'approved') {
+      _redirectedOnApproval = true;
+      context.go(AppRoutes.pndApproved);
+    } else if (snap.reviewStatus == 'action_needed') {
+      context.push(AppRoutes.pndActionNeeded);
+    }
+  }
 
   Future<void> _copyAccount(BuildContext context, String accountNumber) async {
     await Clipboard.setData(
@@ -31,6 +56,7 @@ class PndHomeRestrictedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
@@ -52,8 +78,12 @@ class PndHomeRestrictedPage extends StatelessWidget {
             listenable: controller,
             builder: (context, _) {
               final data = controller.snapshot;
-              return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              return RefreshIndicator(
+                color: AppColors.primaryOrange,
+                onRefresh: _syncStatus,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -94,13 +124,7 @@ class PndHomeRestrictedPage extends StatelessWidget {
                         ),
                         _RoundTopAction(
                           icon: CpIconName.headset,
-                          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Support chat placeholder — ready for backend wiring.',
-                              ),
-                            ),
-                          ),
+                          onTap: () => context.push(AppRoutes.supportChat),
                         ),
                         const SizedBox(width: 12),
                         _RoundTopAction(
@@ -293,6 +317,7 @@ class PndHomeRestrictedPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Container(
+                      width: double.infinity,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 4,
@@ -301,8 +326,32 @@ class PndHomeRestrictedPage extends StatelessWidget {
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Column(
-                        children: [
+                      child: data.recentActivities.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              child: Column(
+                                children: [
+                                  const CpIcon(
+                                    CpIconName.receipt,
+                                    size: 24,
+                                    color: AppColors.textMuted,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'No transactions yet',
+                                    style: AppTypography.labelMedium,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Your account balance is ${data.balanceFormatted}. Pull down to check approval status.',
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.captionMedium,
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Column(
+                              children: [
                           for (int i = 0;
                               i < data.recentActivities.length;
                               i++) ...[
@@ -386,6 +435,7 @@ class PndHomeRestrictedPage extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
               );
             },
           ),
